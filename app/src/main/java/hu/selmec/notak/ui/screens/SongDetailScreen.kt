@@ -32,10 +32,10 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScreenLockPortrait
+import androidx.compose.material.icons.filled.SportsBar
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.StarBorder
@@ -232,7 +232,7 @@ fun SongDetailScreen(
                     availableTabs.forEachIndexed { idx, tab ->
                         val (label, icon) = when (tab) {
                             DetailTab.LYRICS -> "Szöveg" to Icons.Outlined.Description
-                            DetailTab.TRANSLATIONS -> (if (song.translations.size > 1) "Fordítás (${song.translations.size})" else "Fordítás") to Icons.Filled.Translate
+                            DetailTab.TRANSLATIONS -> (if (song.translations.size > 1) "Visszaitatás (${song.translations.size})" else "Visszaitatás") to Icons.Filled.SportsBar
                             DetailTab.SHEETS -> (if (song.sheets.size > 1) "Kotta (${song.sheets.size})" else "Kotta") to Icons.AutoMirrored.Filled.QueueMusic
                             DetailTab.VERSIONS -> "Verziók (${song.recordings.size})" to Icons.Filled.LibraryMusic
                         }
@@ -542,7 +542,7 @@ private fun TranslationsTabContent(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Filled.Translate,
+                    imageVector = Icons.Filled.SportsBar,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(18.dp),
@@ -550,9 +550,9 @@ private fun TranslationsTabContent(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = if (song.translations.size > 1) {
-                        "${song.translations.size} másik fordítás"
+                        "${song.translations.size} visszaitatás"
                     } else {
-                        "Másik fordítás"
+                        "Visszaitatás"
                     },
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.secondary,

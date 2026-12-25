@@ -115,7 +115,7 @@ Az alkalmazás **egy-Activity-s Jetpack Compose + MVVM** felépítést követ:
 
 4. **Felület és navigáció (`MainActivity.kt`, `ui/screens/`, `ui/components/`)**:
    - Két fő útvonal (`NavHost`): `"list"` (`SongListScreen`) és `"detail/{songId}"` (`SongDetailScreen`).
-   - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Fordítás`, `Kotta`, `Verziók`). Ha egy nótához több magyar fordítás tartozik (13 nótánál), a `Fordítás` fül külön választható opcióként jelenik meg.
+   - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Visszaitatás`, `Kotta`, `Verziók`). Ha egy nótához visszaitatás tartozik (13 nótánál), a `Visszaitatás` fül külön választható opcióként jelenik meg.
    - A kottaképek (`GIF`/`JPG`) aszinkron módon (`Dispatchers.IO`) töltődnek be `BitmapFactory`-val, és egy dedikált teljes képernyős dialógusban (`FullscreenSheetDialog`) 100%–450% között szabadon nagyíthatók és mozgathatók.
    - A `KeepScreenOnEffect` a részletoldalon aktívan tartja a kijelzőt (`FLAG_KEEP_SCREEN_ON`), amíg a felhasználó ki nem kapcsolja a felső sávban.
 
@@ -179,7 +179,7 @@ pip install pymupdf pillow imageio-ffmpeg
    python tools/prepare_audio.py
    python tools/build_catalog.py
    ```
-   - `prepare_audio.py`: összegyűjti a hangfájlokat, csak az újakat konvertálja 48 kbps VBR Opus-ra (`app/src/main/assets/audio/<hash>.ogg`), a már létezőket kihagyja.
+   - `prepare_audio.py`: összegyűjti a hangfájlokat, 2-menetes EBU R128 hangerő-normalizálással (`-12 LUFS`, `-1.0 dBTP` True Peak limittel) konvertálja őket 48 kbps VBR Opus-ra (`app/src/main/assets/audio/<hash>.ogg`); `--force` kapcsolóval minden fájl újrakonvertálható.
    - `build_catalog.py`: feldolgozza a `Nóták 2023.pdf` és Kollegalitás HTML/GIF forrásokat, pontos és fuzzy egyezéssel (+ alias-táblával) párosítja a hangfelvételeket, kiszűri az azonos bitméretű és hosszúságú duplikátumokat, törli a fel nem használt `.ogg` fájlokat, és kiírja az új `catalog.json`-t + `tools/_work/match_report.txt` ellenőrző riportot.
 3. Fordítsd újra az alkalmazást Android Studióban vagy parancssorból (`.\gradlew.bat assembleDebug`).
 
@@ -201,6 +201,9 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.2.0` (`versionCode 3`)**
+  - Mind a 411 hangfelvétel **2-menetes EBU R128 hangerő-normalizálása** (`-12 LUFS`, `-1.0 dBTP` csúcskorlátozással) az eredeti forrásfájlokból: a korábban halk felvételek (+6…+17 dB-lel hangosabbak lettek) és a túlvezérelt felvételek is egységes, tiszta, torzításmentes hangerőn szólnak.
+  - A külön fül átnevezése **`Visszaitatás`**-ra (korsó ikonnal).
 - **`v1.1.0` (`versionCode 2`)**
   - Külön **`Fordítás`** fül a több fordítással rendelkező nótáknál (13 nóta, pl. *A vén kaszás*, *Adná az ég*, *Dal az Elnökhöz*, *Elázott holmit szállított…*, *Hű cimborák együtt ülünk…*, *Jó estét cimbora*, *Ragadd fülön barátom…*).
   - 13 azonos, korábban külön szedett nóta/fordítás egyesítése (pl. *Geológus nóta* ← *A miskolci egyetemen…*, *Lehullott a bükkfa erdő…* ← *Hont-, majd Sopron vármegye eladó leányainak dala*, *Kovács nóta* ← *Kohász nóta*, *A Garamon átvonul három diák* ← *A csárdásné lánya* stb.).

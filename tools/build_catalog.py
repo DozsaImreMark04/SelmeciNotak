@@ -326,7 +326,18 @@ def split_translations(text: str, base_source: str):
                 translations.append({"source": cur_label, "text": "\n".join(cur_lines).strip()})
             head = m.group(1).strip()
             extra = m.group(2).strip()
-            cur_label = f"{extra} ({base_source})" if extra else f"{head} ({base_source})"
+            head_low = head.lower()
+            if extra:
+                cur_label = f"{extra} ({base_source})"
+            elif "második" in head_low:
+                cur_label = f"Visszaitatás 1. ({base_source})"
+            elif "harmadik" in head_low:
+                cur_label = f"Visszaitatás 2. ({base_source})"
+            elif "versszak" in head_low:
+                vsz = re.match(r"(\d+\.)", head_low)
+                cur_label = f"{vsz.group(1) if vsz else ''} versszak – Visszaitatás ({base_source})".strip()
+            else:
+                cur_label = f"Visszaitatás ({base_source})"
             cur_lines = []
         elif cur_label is not None:
             cur_lines.append(line)
@@ -501,7 +512,7 @@ def main():
         koll_by_file[k["file"]] = s
         if k["lyrics"]:
             if k["file"].lower() in KOLL_TRANSLATION_FILES:
-                lbl = "Második fordítás (Kollegalitás)" if k["file"].lower() == "dal_az_elnokhoz.html" else f"{k['title']} (Kollegalitás)"
+                lbl = "Visszaitatás (Kollegalitás)" if k["file"].lower() == "dal_az_elnokhoz.html" else f"{k['title']} (Kollegalitás)"
                 s["translations"].append({"source": lbl, "text": k["lyrics"]})
             else:
                 src_label = f"{SRC_KOLL} – {k['title']}" if norm(k["title"]) != norm(s["title"]) and k["file"].lower() != "a_praeses_dala.html" else SRC_KOLL

@@ -26,6 +26,10 @@ SELMEC = Path(r"C:\Users\dozsa\Desktop\mappák\Selmec")
 DOWNLOADS = Path(r"C:\Users\dozsa\Downloads")
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 BITRATE = "48k"
+# EBU R128 célhangerő: -12 LUFS (telefon hangszórón is hangos, tiszta, 0 clipping -1.0 dBTP limittel)
+TARGET_I = -12.0
+TARGET_TP = -1.0
+TARGET_LRA = 11.0
 AUDIO_EXT = {".mp3", ".wma", ".m4a", ".ogg", ".wav", ".flac", ".aac", ".opus"}
 
 # zip fájl -> (album megjelenített neve, előadó)
@@ -144,15 +148,46 @@ def probe_duration(path: Path) -> float:
     return int(h) * 3600 + int(mi) * 60 + float(s)
 
 
-def convert(item):
+def measure_loudness(src: Path):
+    """1. menet: megméri a forrásfájl EBU R128 hangerejét a lineáris 2-menetes normalizáláshoz."""
+    af = f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:LRA={TARGET_LRA}:print_format=json"
+    r = subprocess.run(
+        [FFMPEG, "-hide_banner", "-i", str(src), "-vn", "-af", af, "-f", "null", "-"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    m = re.search(r"\{[^{}]+\}", r.stderr, re.S)
+    if not m:
+        return None
+    try:
+        data = json.loads(m.group(0))
+        # -inf esetén (teljesen néma fájl) ne alkalmazzunk 2-menetest
+        if any(str(data.get(k, "")).lower() in ("-inf", "inf", "nan", "")
+               for k in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")):
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def convert(item, force=False):
     src, album, artist, title, origin = item
     rid = hashlib.sha1(origin.encode("utf-8")).hexdigest()[:12]
     out = ASSET_AUDIO / f"{rid}.ogg"
-    if not out.exists() or out.stat().st_size == 0:
+    if force or not out.exists() or out.stat().st_size == 0:
         tmp = out.with_suffix(".tmp.ogg")
+        stats = measure_loudness(src)
+        if stats:
+            af = (
+                f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:LRA={TARGET_LRA}:"
+                f"measured_I={stats['input_i']}:measured_TP={stats['input_tp']}:"
+                f"measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}:"
+                f"offset={stats['target_offset']}:linear=true"
+            )
+        else:
+            af = f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:LRA={TARGET_LRA}"
         r = subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-i", str(src),
-                            "-vn", "-map_metadata", "-1", "-ac", "2", "-c:a", "libopus",
-                            "-b:a", BITRATE, "-vbr", "on", "-application", "audio", str(tmp)],
+                            "-vn", "-map_metadata", "-1", "-af", af, "-ar", "48000", "-ac", "2",
+                            "-c:a", "libopus", "-b:a", BITRATE, "-vbr", "on", "-application", "audio", str(tmp)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             print("HIBA:", src, r.stderr[-300:])
@@ -167,11 +202,13 @@ def convert(item):
 
 
 def main():
+    force = "--force" in sys.argv[1:]
     ASSET_AUDIO.mkdir(parents=True, exist_ok=True)
     items = collect()
-    print(f"{len(items)} felvétel, konvertálás {BITRATE} Opus-ra…")
+    mode = "újrakonvertálás 2-menetes loudnorm-mal" if force else "konvertálás"
+    print(f"{len(items)} felvétel, {mode} {BITRATE} Opus-ra ({TARGET_I} LUFS)…")
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as ex:
-        results = [r for r in ex.map(convert, items) if r]
+        results = [r for r in ex.map(lambda it: convert(it, force=force), items) if r]
     keep = {r["file"].split("/")[1] for r in results}
     for f in ASSET_AUDIO.glob("*.ogg"):
         if f.name not in keep:
