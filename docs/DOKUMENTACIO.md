@@ -19,10 +19,10 @@ egységes, gyorsan kereshető, nótázás közben is kényelmesen olvasható fel
 | Összes nóta a katalógusban | **254** |
 | Dalszöveggel rendelkező nóták | **230** (több nótánál 2–3 szövegforrás) |
 | Kottával rendelkező nóták | **106** (összesen 113 kottakép) |
-| Hangfelvétellel rendelkező nóták | **184** |
-| Egyedi hangfelvételek száma | **411** (~10,2 óra, 24 kbps VBR mono Opus) |
-| Beágyazott assets összmérete | ~102,8 MB (hang: 99,0 MB, WebP kották: 3,2 MB, JSON: 0,6 MB) |
-| Release APK mérete (R8 minifikált) | **~104,4 MB** (`minSdk 26`, Android 8.0+) |
+| Hangfelvétellel rendelkező nóták | **192** (minden kottás nótához van hang!) |
+| Egyedi hangfelvételek száma | **419** (~10,3 óra, 24 kbps VBR mono Opus, benne 8 MuseScore 4 kottadallam) |
+| Beágyazott assets összmérete | ~103,8 MB (hang: 100,0 MB, WebP kották: 3,2 MB, JSON: 0,6 MB) |
+| Release APK mérete (R8 minifikált) | **~105,4 MB** (`minSdk 26`, Android 8.0+) |
 
 ---
 
@@ -201,6 +201,9 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.5.0` (`versionCode 6`)**
+  - **MuseScore Studio 4-gyel generált zongoradallam mind a 8 korábban hang nélküli kottás nótához** (*Báli mulató*, *Bányász pohárköszöntő*, *Gépész Himnusz (dunaújvárosi)*, *Rotschild nóta*, *Szép a bányászélet*, *Szép városka Sopron*, *Szervező Himnusz*, *Üdv az erdésznek*): így már **mind a 106 kottás nóta meghallgatható** (192 hangos nóta, 419 felvétel, +0,95 MB összméret).
+  - A MusicXML források (`tools/musicxml/*.musicxml`) és a renderelő szkriptek (`tools/generate_kotta_musicxml.py`, `tools/render_kotta_melodies.py`) bekerültek a repóba.
 - **`v1.4.0` (`versionCode 5`)**
   - **60%-os APK méretcsökkentés (261,0 MB → 104,4 MB):**
     - Áttérés **R8-cal minifikált és erőforrás-zsugorított Release buildre** (`classes.dex`: 20,3 MB → **1,73 MB**).

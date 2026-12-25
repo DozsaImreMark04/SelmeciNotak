@@ -75,6 +75,7 @@ data class Recording(
             artist.contains("Sopron") -> "Sopron"
             artist.contains("Bursch") -> "Bursch"
             artist.contains("Szakestély") -> "Szakestély"
+            artist.contains("MuseScore") -> "Kottából (MuseScore)"
             artist == "Ismeretlen" && album.isNotBlank() -> album
             else -> artist
         }

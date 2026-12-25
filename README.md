@@ -2,7 +2,7 @@
 
 Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nótáinak böngészéséhez, dalszövegeinek és kottáinak olvasásához, valamint több előadói változat egyetlen koppintással történő meghallgatásához.
 
-> **Tartalom:** **254 nóta** • **230 dalszöveg** (több forrásból + történeti háttérjegyzetekkel) • **106 kotta** (WebP) • **184 hanggal rendelkező nóta**, összesen **411 egyedi mono Opus (`.ogg`) felvétellel** (~10,2 óra hanganyag).
+> **Tartalom:** **254 nóta** • **230 dalszöveg** (több forrásból + történeti háttérjegyzetekkel) • **106 kotta** (WebP – **mind a 106 kottás nótához tartozik hangfelvétel vagy MuseScore 4-gyel generált dallam!**) • **192 hanggal rendelkező nóta**, összesen **419 egyedi mono Opus (`.ogg`) felvétellel** (~10,3 óra hanganyag).
 
 ---
 
@@ -30,7 +30,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 
 ## Gyors telepítés telefonra (APK)
 
-A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.4.0.apk`, ~104 MB).
+A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.5.0.apk`, ~105 MB).
 
 1. Töltsd le az `.apk` fájlt az Android telefonodra (Android 8.0 / API 26 vagy újabb szükséges).
 2. Nyisd meg a Fájlkezelőben, és engedélyezd az *Ismeretlen alkalmazások telepítése* opciót.
