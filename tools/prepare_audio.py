@@ -1,0 +1,187 @@
+"""1. lépés: összegyűjti a gépen talált nóta-felvételeket, Opus (Ogg) formátumba
+konvertálja őket az Android app assets mappájába, és egy recordings.json
+listát készít róluk.
+
+Futtatás:  python tools/prepare_audio.py   (újrafuttatható, a kész fájlokat kihagyja)
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import imageio_ffmpeg
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+ROOT = Path(__file__).resolve().parent.parent
+WORK = ROOT / "tools" / "_work"
+RAW = WORK / "raw"
+ASSET_AUDIO = ROOT / "app" / "src" / "main" / "assets" / "audio"
+SELMEC = Path(r"C:\Users\dozsa\Desktop\mappák\Selmec")
+DOWNLOADS = Path(r"C:\Users\dozsa\Downloads")
+FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+BITRATE = "48k"
+AUDIO_EXT = {".mp3", ".wma", ".m4a", ".ogg", ".wav", ".flac", ".aac", ".opus"}
+
+# zip fájl -> (album megjelenített neve, előadó)
+ZIP_ALBUMS = {
+    "BACSÓ ADRIÁN - Diákdalok.zip": ("Diákdalok", "Bacsó Adrián"),
+    "Bányász-Kohász Dalkör Salgótarján.zip": ("Bányász-Kohász Dalkör", "Salgótarjáni Bányász-Kohász Dalkör"),
+    "Geo (30 éves jubileumi - vágott).zip": ("30 éves jubileumi", "GEO Székesfehérvár"),
+    "GEO - 2003 (Csak csengj kupa).zip": ("Csak csengj kupa (2003)", "GEO Székesfehérvár"),
+    "Selmeci dalok.zip": ("Selmeci dalok", "Bursch"),
+    "Soproni.zip": ("Soproni nóták", "Sopron"),
+    "Szakestély tartatik.zip": ("Szakestély tartatik", "Szakestély tartatik"),
+    "Tatabányai Bányász Hagyományt Őrzők Férfikara - A mi dalaink.zip": (
+        "A mi dalaink", "Tatabányai Bányász Hagyományt Őrzők Férfikara"),
+}
+
+
+def fix_zip_name(info: zipfile.ZipInfo) -> str:
+    name = info.filename
+    if not info.flag_bits & 0x800:
+        try:
+            name = name.encode("cp437").decode("cp852")
+        except UnicodeError:
+            pass
+    return name
+
+
+def clean_title(stem: str) -> str:
+    t = stem
+    t = re.sub(r"\(mp3cut\.net\)", "", t)
+    t = re.sub(r"^(GEO|Sopron|Bursch)\s*-\s*", "", t)
+    t = re.sub(r"^\d{1,2}\s*[-.]\s*", "", t)
+    t = re.sub(r"^\d{1,2}\.\s*", "", t)
+    t = t.replace("SzQke", "Szőke").replace("Gaudamus", "Gaudeamus")
+    t = re.sub(r"\.{2,}$", "…", t.strip())
+    t = re.sub(r"\.$", "", t)
+    return t.strip(" -")
+
+
+def collect():
+    """Visszaadja a (forrás_fájl, album, előadó, cím, eredeti_útvonal) listát."""
+    items = []
+    RAW.mkdir(parents=True, exist_ok=True)
+    for zname, (album, artist) in ZIP_ALBUMS.items():
+        zpath = SELMEC / zname
+        if not zpath.exists():
+            print("HIÁNYZIK:", zpath)
+            continue
+        with zipfile.ZipFile(zpath) as zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                name = fix_zip_name(info)
+                p = Path(name)
+                if p.suffix.lower() not in AUDIO_EXT:
+                    continue
+                stem = p.stem
+                if re.search(r"(^|- )szöveg$", stem, re.I):
+                    continue  # prózai közjátékok, nem nóták
+                sub_album = album
+                sub_artist = artist
+                if zname == "Selmeci dalok.zip":
+                    if stem.startswith("Bursch"):
+                        sub_album = "Bursch nóták"
+                    else:
+                        sub_artist = "Selmeci dalok"
+                        if "Himnuszok" in p.parts:
+                            sub_album = "Selmeci dalok – Himnuszok"
+                dest = RAW / zpath.stem / p.name
+                if not dest.exists():
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(info) as src, open(dest, "wb") as out:
+                        out.write(src.read())
+                items.append((dest, sub_album, sub_artist, clean_title(stem), f"{zname}/{name}"))
+
+    for f in sorted((SELMEC / "notázás" / "Dudujka_volgyi_Rokak_notak" / "wma").glob("*.wma")):
+        items.append((f, "Nóták", "Dudujka-völgyi Rókák", clean_title(f.stem), str(f)))
+    notazas_root = SELMEC / "notázás"
+    dudujka_dir = notazas_root / "Dudujka_volgyi_Rokak_notak"
+    for f in sorted(notazas_root.rglob("*")):
+        if not f.is_file() or f.suffix.lower() not in AUDIO_EXT:
+            continue
+        if dudujka_dir in f.parents:
+            continue
+        title, sep, artist = f.stem.partition(" -")
+        cleaned = clean_title(title)
+        cleaned = {
+            "T": "Tíz kicsi erdőmester",
+            "Tiz kicsi erdőmester": "Tíz kicsi erdőmester",
+            "Vivat": "Vivat Bacchus!",
+        }.get(cleaned, cleaned)
+        rel_parent = f.parent.relative_to(notazas_root)
+        folder_label = str(rel_parent) if str(rel_parent) != "." else "Notázás mappa"
+        if folder_label.lower() == "plusz noták":
+            folder_label = "Plusz nóták"
+        artist_name = artist.strip() if sep and artist.strip() else folder_label
+        album_name = "Egyéni felvétel" if sep and artist.strip() else "Feltöltött felvételek"
+        items.append((f, album_name, artist_name, cleaned, str(f)))
+    for f in sorted((SELMEC / "Nóták").glob("*")):
+        if f.is_file() and f.suffix.lower() in AUDIO_EXT:
+            items.append((f, "Nóták mappa", "Saját felvétel", clean_title(f.stem), str(f)))
+    # A Letöltések mappában talált, nótának tűnő felvételek
+    for f in sorted(DOWNLOADS.glob("*")):
+        if f.is_file() and f.suffix.lower() in AUDIO_EXT and re.search(
+                r"pálinká|korsómester", f.stem, re.I):
+            items.append((f, "Letöltések", "Ismeretlen", clean_title(f.stem), str(f)))
+    return items
+
+
+def probe_duration(path: Path) -> float:
+    r = subprocess.run([FFMPEG, "-hide_banner", "-i", str(path)], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    m = re.search(r"Duration: (\d+):(\d+):(\d+\.\d+)", r.stderr)
+    if not m:
+        return 0.0
+    h, mi, s = m.groups()
+    return int(h) * 3600 + int(mi) * 60 + float(s)
+
+
+def convert(item):
+    src, album, artist, title, origin = item
+    rid = hashlib.sha1(origin.encode("utf-8")).hexdigest()[:12]
+    out = ASSET_AUDIO / f"{rid}.ogg"
+    if not out.exists() or out.stat().st_size == 0:
+        tmp = out.with_suffix(".tmp.ogg")
+        r = subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-i", str(src),
+                            "-vn", "-map_metadata", "-1", "-ac", "2", "-c:a", "libopus",
+                            "-b:a", BITRATE, "-vbr", "on", "-application", "audio", str(tmp)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            print("HIBA:", src, r.stderr[-300:])
+            if tmp.exists():
+                tmp.unlink()
+            return None
+        os.replace(tmp, out)
+    dur = probe_duration(out)
+    return {"id": rid, "file": f"audio/{rid}.ogg", "title": title, "album": album,
+            "artist": artist, "duration": round(dur, 1), "origin": origin,
+            "srcSize": src.stat().st_size}
+
+
+def main():
+    ASSET_AUDIO.mkdir(parents=True, exist_ok=True)
+    items = collect()
+    print(f"{len(items)} felvétel, konvertálás {BITRATE} Opus-ra…")
+    with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as ex:
+        results = [r for r in ex.map(convert, items) if r]
+    keep = {r["file"].split("/")[1] for r in results}
+    for f in ASSET_AUDIO.glob("*.ogg"):
+        if f.name not in keep:
+            f.unlink()
+    (WORK / "recordings.json").write_text(json.dumps(results, ensure_ascii=False, indent=1),
+                                          encoding="utf-8")
+    total = sum(r["duration"] for r in results)
+    size = sum((ASSET_AUDIO / r["file"].split("/")[1]).stat().st_size for r in results)
+    print(f"Kész: {len(results)} felvétel, {total/3600:.1f} óra, {size/1e6:.0f} MB")
+
+
+if __name__ == "__main__":
+    main()
