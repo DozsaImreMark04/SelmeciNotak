@@ -2,7 +2,7 @@
 
 Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nótáinak böngészéséhez, dalszövegeinek és kottáinak olvasásához, valamint több előadói változat egyetlen koppintással történő meghallgatásához.
 
-> **Tartalom:** **267 nóta** • **238 dalszöveg** (több forrásból + történeti háttérjegyzetekkel) • **106 kotta** • **189 hanggal rendelkező nóta**, összesen **411 egyedi Opus (`.ogg`) felvétellel** (~10,5 óra hanganyag).
+> **Tartalom:** **254 nóta** • **230 dalszöveg** (több forrásból + történeti háttérjegyzetekkel) • **106 kotta** • **184 hanggal rendelkező nóta**, összesen **411 egyedi Opus (`.ogg`) felvétellel** (~10,5 óra hanganyag).
 
 ---
 

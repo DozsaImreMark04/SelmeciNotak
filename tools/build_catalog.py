@@ -8,6 +8,7 @@ Források:
 Futtatás:  python tools/build_catalog.py
 """
 import difflib
+import hashlib
 import html
 import json
 import re
@@ -107,7 +108,6 @@ ALIASES = {
     "meg palinkat": "Pálinkás nóta",
     "egy osi kocsma": "Egy ősi kocsma",
     "a korsomester dala": "A korsómester dala",
-    "jojj pajtas": "Ej pajtás nyúlj pohárhoz",
     "korhely": "A korhely halála",
     "banyasz pohar": "Bányász poharköszöntő",
     "a ven kaszas forditas": "A vén kaszás",
@@ -117,6 +117,21 @@ ALIASES = {
     "szuletesnapos nota": "Le fenékig!",
     "t": "Tíz kicsi erdőmester",
     "vivat": "Vivat Bacchus!",
+    # Azonos nóták / más fordítások / első sor szerinti címek egyesítése
+    "a miskolci egyetemen": "Geológus nóta",
+    "hont majd sopron varmegye elado leanyainak dala": "Lehullott a bükkfa erdő…",
+    "kohasz nota": "Kovács nóta",
+    "boros kocsis": "Elázott holmit szállított…",
+    "ej pajtas nyulj poharhoz": "Ragadd fülön barátom…",
+    "jojj pajtas": "Ragadd fülön barátom…",
+    "jo estet pajtikam": "Jó estét cimbora",
+    "eljen o": "Hű cimborák együtt ülünk…",
+    "a vendegekre": "Vendégköszöntő",
+    "harz hegysegi szozat": "Zöldüljön a fenyőnk",
+    "a csardasne lanya": "A Garamon átvonul három diák",
+    "bucsu a varostol": "Ím, nyár van már",
+    "rondo egy elvadult fickorol": "Ki szégyenét",
+    "nota oktatora": "Professzor nóta",
 }
 
 # Ezek a felvételek/címek tudatosan külön maradnak (pl. azonos szavak, más dal)
@@ -402,8 +417,13 @@ def main():
         existing = cat.find(p["title"], fuzzy=False)
         if existing:
             s = existing[0]
+            if norm(p["title"]) != norm(s["title"]) and p["title"] not in s["altTitles"]:
+                s["altTitles"].append(p["title"])
+                cat.index(s, p["title"])
             if p["lyrics"]:
-                s["lyricsVersions"].append({"source": SRC_PDF, "text": p["lyrics"]})
+                s["lyricsVersions"].append({"source": f"{SRC_PDF} ({p['title']})", "text": p["lyrics"]})
+            if p["notes"] and p["notes"] not in s["notes"]:
+                s["notes"] = (s["notes"] + "\n\n" + p["notes"]).strip()
             continue
         s = cat.add({"title": p["title"], "section": p["section"], "notes": p["notes"],
                      "pdfPage": p["page"]})
@@ -417,21 +437,30 @@ def main():
     print("Kollegalitás dalok:", len(koll))
     koll_by_file = {}
     for k in koll:
-        found = cat.find(k["title"])
+        # A Kollegalitás eredeti oldalán az oh_volna_bar.html hibásan az 1848 szövegét tartalmazza
+        if k["file"].lower() == "oh_volna_bar.html":
+            continue
+        # Az a_praeses_dala.html tartalma valójában a "Dal az Elnökhöz" ("Cimbora most rád köszöntjük...")
+        lookup_title = "Dal az Elnökhöz" if k["file"].lower() == "a_praeses_dala.html" else k["title"]
+        found = cat.find(lookup_title)
         if found:
             s = found[0]
-            if norm(k["title"]) != norm(s["title"]) and k["title"] not in s["altTitles"]:
+            if norm(k["title"]) != norm(s["title"]) and k["file"].lower() != "a_praeses_dala.html" and k["title"] not in s["altTitles"]:
                 s["altTitles"].append(k["title"])
                 cat.index(s, k["title"])
         else:
             s = cat.add({"title": k["title"], "section": "Kollegalitás daljegyzet"})
         koll_by_file[k["file"]] = s
         if k["lyrics"]:
-            s["lyricsVersions"].append({"source": SRC_KOLL, "text": k["lyrics"]})
+            src_label = f"{SRC_KOLL} – {k['title']}" if norm(k["title"]) != norm(s["title"]) else SRC_KOLL
+            s["lyricsVersions"].append({"source": src_label, "text": k["lyrics"]})
         for g in k["sheets"]:
+            ghash = hashlib.sha1(g.read_bytes()).hexdigest()
+            if any(sh.get("_hash") == ghash for sh in s["sheets"]):
+                continue
             name = f"koll_{g.stem}{g.suffix.lower()}"
             shutil.copy2(g, KOTTA_OUT / name)
-            s["sheets"].append({"file": f"kotta/{name}", "source": SRC_KOLL})
+            s["sheets"].append({"file": f"kotta/{name}", "source": SRC_KOLL, "_hash": ghash})
 
     for j in sorted(KOTTAK_JPG.glob("*.jpg")):
         jt = {"Bányász pohár": "Bányász pohárköszöntő"}.get(j.stem, j.stem)
@@ -462,11 +491,12 @@ def main():
                 s["altTitles"].append("Születésnapos nóta")
     extra = Catalog()
     for r in unmatched:
-        f = extra.find(r["title"], fuzzy=True)
+        canon = ALIASES.get(norm(r["title"])) or ALIASES.get(base_norm(r["title"])) or r["title"]
+        f = extra.find(canon, fuzzy=True)
         if f:
             f[0]["recordings"].append(r)
         else:
-            extra.add({"title": r["title"], "section": "Csak felvétel", "recordings": [r]})
+            extra.add({"title": canon, "section": "Csak felvétel", "recordings": [r]})
     for s in extra.songs:
         cat.songs.append(s)
     print("Felvétel nélkül párosítva:", len(unmatched), "->", len(extra.songs), "új dal")
@@ -524,7 +554,7 @@ def main():
             "firstLine": first,
             "notes": s["notes"],
             "lyrics": s["lyricsVersions"],
-            "sheets": s["sheets"],
+            "sheets": [{"file": sh["file"], "source": sh["source"]} for sh in s["sheets"]],
             "recordings": [{"file": r["file"], "title": r["title"], "album": r["album"],
                             "artist": r["artist"], "duration": r["duration"]}
                            for r in s["recordings"]],

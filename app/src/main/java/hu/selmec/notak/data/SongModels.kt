@@ -36,7 +36,11 @@ data class LyricsVersion(
 ) {
     val shortSource: String
         get() = when {
+            source.startsWith("Nóták 2023 daloskönyv (") ->
+                "Nóták 2023 – " + source.substringAfter("(").removeSuffix(")")
             source.contains("2023") -> "Nóták 2023"
+            source.contains("Kollegalitás") && source.contains(" – ") ->
+                "Kollegalitás – " + source.substringAfter(" – ")
             source.contains("Kollegalitás") -> "Kollegalitás (Dunaújváros)"
             source.contains("MusicXML") -> "Saját kotta"
             else -> source

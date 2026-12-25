@@ -16,10 +16,10 @@ egységes, gyorsan kereshető, nótázás közben is kényelmesen olvasható fel
 ### Összesített adatstatisztika
 | Mutató | Érték |
 | --- | --- |
-| Összes nóta a katalógusban | **267** |
-| Dalszöveggel rendelkező nóták | **238** (több nótánál 2–3 szövegforrás) |
-| Kottával rendelkező nóták | **106** (összesen 114 kottakép) |
-| Hangfelvétellel rendelkező nóták | **189** |
+| Összes nóta a katalógusban | **254** |
+| Dalszöveggel rendelkező nóták | **230** (több nótánál 2–3 szövegforrás) |
+| Kottával rendelkező nóták | **106** (összesen 113 kottakép) |
+| Hangfelvétellel rendelkező nóták | **184** |
 | Egyedi hangfelvételek száma | **411** (~10,5 óra, 48 kbps VBR Opus) |
 | Beágyazott assets összmérete | ~239 MB |
 | Debug APK mérete | ~260 MB (`minSdk 26`, Android 8.0+) |
@@ -73,7 +73,7 @@ SelmeciNotak/
         ├── assets/
         │   ├── catalog.json               # Összeállított nótakatalógus
         │   ├── audio/*.ogg                # 411 db Opus hangfelvétel
-        │   └── kotta/*.(gif|jpg)          # 114 db kottakép
+        │   └── kotta/*.(gif|jpg)          # 113 db kottakép
         ├── res/                           # Adaptív ikon, témák, erőforrások
         └── java/hu/selmec/notak/
             ├── MainActivity.kt            # Belépési pont, NavHost, KeepScreenOn, SystemBars
