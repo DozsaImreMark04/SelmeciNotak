@@ -196,3 +196,14 @@ pip install pymupdf pillow imageio-ffmpeg
   fastboot.forceFastBoot=no
   ```
   Valódi Android telefonon ez az emulátoros jelenség nem lép fel.
+
+---
+
+## 8. Verziótörténet
+
+- **`v1.1.0` (`versionCode 2`)**
+  - Külön **`Fordítás`** fül a több fordítással rendelkező nótáknál (13 nóta, pl. *A vén kaszás*, *Adná az ég*, *Dal az Elnökhöz*, *Elázott holmit szállított…*, *Hű cimborák együtt ülünk…*, *Jó estét cimbora*, *Ragadd fülön barátom…*).
+  - 13 azonos, korábban külön szedett nóta/fordítás egyesítése (pl. *Geológus nóta* ← *A miskolci egyetemen…*, *Lehullott a bükkfa erdő…* ← *Hont-, majd Sopron vármegye eladó leányainak dala*, *Kovács nóta* ← *Kohász nóta*, *A Garamon átvonul három diák* ← *A csárdásné lánya* stb.).
+  - Hibás Kollegalitás-források javítása (*Adná az ég*, *Dal az Elnökhöz* / *Praeses dala*) és duplikált kottakép kiszűrése.
+- **`v1.0.0` (`versionCode 1`)**
+  - Első teljes offline kiadás (szövegek, nagyítható kották, 411 Opus hangfelvétel, többverziós Media3 ExoPlayer lejátszó, világos/sötét téma, keresés és kedvencek).
