@@ -295,49 +295,54 @@ def parse_kollegalitas():
     return out
 
 
-# Kollegalitás fájlok, amelyek egy nóta alternatív fordítását tartalmazzák (külön Fordítás fülbe kerülnek)
-KOLL_TRANSLATION_FILES = {
-    "boros_kocsis.html",
-    "eljen_o.html",
-    "jo_estet_pajtikam.html",
-    "bumm-bumm_to.html",
-    "ej_pajtas_nyulj_poharhoz.html",
-    "a_vendegekre.html",
-    "dal_az_elnokhoz.html",  # "Élj sokáig hű pajtásom" -> a Dal az Elnökhöz 2. fordítása
-}
-
-TRANS_HEADER_RE = re.compile(
+VARIANT_HEADER_RE = re.compile(
     r"^(Másik fordítás|Második fordítás|Harmadik fordítás|\d+\.\s*versszak\s+másik\s+fordítása)\s*:\s*(.*)$",
     re.IGNORECASE,
 )
 
+KOLL_VARIANT_HEADER_RE = re.compile(
+    r"^\(\s*(Másik szöveg|Másik szövegváltozat)\s*\)$",
+    re.IGNORECASE,
+)
 
-def split_translations(text: str, base_source: str):
-    """Szétválasztja a fő dalszöveget és a benne szereplő alternatív fordításokat."""
+
+def split_lyric_variants(text: str, base_source: str, is_koll: bool = False):
+    """Szétválasztja a fő dalszöveget és a benne szereplő alternatív szövegváltozatokat.
+
+    Visszatérési érték: [{"source": ..., "text": ...}, ...] lista.
+    """
+    header_re = KOLL_VARIANT_HEADER_RE if is_koll else VARIANT_HEADER_RE
     main_lines = []
-    translations = []
+    variants = []
     cur_label = None
     cur_lines = []
+    has_numbered = False
 
     for line in text.splitlines():
-        m = TRANS_HEADER_RE.match(line.strip())
+        m = header_re.match(line.strip())
         if m:
             if cur_label is not None and any(l.strip() for l in cur_lines):
-                translations.append({"source": cur_label, "text": "\n".join(cur_lines).strip()})
-            head = m.group(1).strip()
-            extra = m.group(2).strip()
-            head_low = head.lower()
-            if extra:
-                cur_label = f"{extra} ({base_source})"
-            elif "második" in head_low:
-                cur_label = f"Visszaitatás 1. ({base_source})"
-            elif "harmadik" in head_low:
-                cur_label = f"Visszaitatás 2. ({base_source})"
-            elif "versszak" in head_low:
-                vsz = re.match(r"(\d+\.)", head_low)
-                cur_label = f"{vsz.group(1) if vsz else ''} versszak – Visszaitatás ({base_source})".strip()
+                variants.append({"source": cur_label, "text": "\n".join(cur_lines).strip()})
+            if is_koll:
+                cur_label = f"{SRC_KOLL} – Másik változat"
             else:
-                cur_label = f"Visszaitatás ({base_source})"
+                head = m.group(1).strip()
+                extra = m.group(2).strip()
+                head_low = head.lower()
+                if extra:
+                    cur_label = f"{base_source} – {extra}"
+                elif "második" in head_low:
+                    has_numbered = True
+                    cur_label = f"{base_source} – 2. változat"
+                elif "harmadik" in head_low:
+                    has_numbered = True
+                    cur_label = f"{base_source} – 3. változat"
+                elif "versszak" in head_low:
+                    vsz = re.match(r"(\d+\.)", head_low)
+                    vsz_txt = f"{vsz.group(1)} versszak" if vsz else "Versszak"
+                    cur_label = f"{base_source} – {vsz_txt} (másik változat)"
+                else:
+                    cur_label = f"{base_source} – Másik változat"
             cur_lines = []
         elif cur_label is not None:
             cur_lines.append(line)
@@ -345,9 +350,15 @@ def split_translations(text: str, base_source: str):
             main_lines.append(line)
 
     if cur_label is not None and any(l.strip() for l in cur_lines):
-        translations.append({"source": cur_label, "text": "\n".join(cur_lines).strip()})
+        variants.append({"source": cur_label, "text": "\n".join(cur_lines).strip()})
 
-    return "\n".join(main_lines).strip(), translations
+    out = []
+    main_text = "\n".join(main_lines).strip()
+    if main_text:
+        main_label = f"{base_source} – 1. változat" if has_numbered else base_source
+        out.append({"source": main_label, "text": main_text})
+    out.extend(variants)
+    return out
 
 
 # ---------------------------------------------------------------- összerendelés
@@ -362,7 +373,6 @@ class Catalog:
 
     def add(self, song):
         song.setdefault("lyricsVersions", [])
-        song.setdefault("translations", [])
         song.setdefault("sheets", [])
         song.setdefault("recordings", [])
         song.setdefault("notes", "")
@@ -470,24 +480,19 @@ def main():
     pdf_songs = parse_pdf2023()
     print("PDF dalok:", len(pdf_songs))
     for p in pdf_songs:
-        main_lyr, trans = split_translations(p["lyrics"], "Nóták 2023")
         existing = cat.find(p["title"], fuzzy=False)
         if existing:
             s = existing[0]
             if norm(p["title"]) != norm(s["title"]) and p["title"] not in s["altTitles"]:
                 s["altTitles"].append(p["title"])
                 cat.index(s, p["title"])
-            if main_lyr:
-                s["lyricsVersions"].append({"source": f"{SRC_PDF} ({p['title']})", "text": main_lyr})
-            s["translations"].extend(trans)
+            s["lyricsVersions"].extend(split_lyric_variants(p["lyrics"], f"{SRC_PDF} ({p['title']})"))
             if p["notes"] and p["notes"] not in s["notes"]:
                 s["notes"] = (s["notes"] + "\n\n" + p["notes"]).strip()
             continue
         s = cat.add({"title": p["title"], "section": p["section"], "notes": p["notes"],
                      "pdfPage": p["page"]})
-        if main_lyr:
-            s["lyricsVersions"].append({"source": SRC_PDF, "text": main_lyr})
-        s["translations"].extend(trans)
+        s["lyricsVersions"].extend(split_lyric_variants(p["lyrics"], SRC_PDF))
 
     shutil.rmtree(KOTTA_OUT, ignore_errors=True)
     KOTTA_OUT.mkdir(parents=True)
@@ -500,23 +505,27 @@ def main():
         if k["file"].lower() == "oh_volna_bar.html":
             continue
         # Az a_praeses_dala.html tartalma valójában a "Dal az Elnökhöz" ("Cimbora most rád köszöntjük...")
-        lookup_title = "Dal az Elnökhöz" if k["file"].lower() == "a_praeses_dala.html" else k["title"]
+        fname = k["file"].lower()
+        lookup_title = "Dal az Elnökhöz" if fname == "a_praeses_dala.html" else k["title"]
         found = cat.find(lookup_title)
         if found:
             s = found[0]
-            if norm(k["title"]) != norm(s["title"]) and k["file"].lower() != "a_praeses_dala.html" and k["title"] not in s["altTitles"]:
+            if norm(k["title"]) != norm(s["title"]) and fname != "a_praeses_dala.html" and k["title"] not in s["altTitles"]:
                 s["altTitles"].append(k["title"])
                 cat.index(s, k["title"])
         else:
             s = cat.add({"title": k["title"], "section": "Kollegalitás daljegyzet"})
         koll_by_file[k["file"]] = s
         if k["lyrics"]:
-            if k["file"].lower() in KOLL_TRANSLATION_FILES:
-                lbl = "Visszaitatás (Kollegalitás)" if k["file"].lower() == "dal_az_elnokhoz.html" else f"{k['title']} (Kollegalitás)"
-                s["translations"].append({"source": lbl, "text": k["lyrics"]})
+            if fname == "a_praeses_dala.html":
+                src_label = f"{SRC_KOLL} – 1. változat"
+            elif fname == "dal_az_elnokhoz.html":
+                src_label = f"{SRC_KOLL} – 2. változat"
+            elif norm(k["title"]) != norm(s["title"]):
+                src_label = f"{SRC_KOLL} – {k['title']}"
             else:
-                src_label = f"{SRC_KOLL} – {k['title']}" if norm(k["title"]) != norm(s["title"]) and k["file"].lower() != "a_praeses_dala.html" else SRC_KOLL
-                s["lyricsVersions"].append({"source": src_label, "text": k["lyrics"]})
+                src_label = SRC_KOLL
+            s["lyricsVersions"].extend(split_lyric_variants(k["lyrics"], src_label, is_koll=True))
         for g in k["sheets"]:
             ghash = hashlib.sha1(g.read_bytes()).hexdigest()
             if any(sh.get("_hash") == ghash for sh in s["sheets"]):
@@ -609,8 +618,6 @@ def main():
         if s["lyricsVersions"]:
             first = next((l for l in s["lyricsVersions"][0]["text"].split("\n") if l.strip()), "")
             search += " " + norm(" ".join(lv["text"] for lv in s["lyricsVersions"]))
-        if s["translations"]:
-            search += " " + norm(" ".join(tr["text"] for tr in s["translations"]))
         out.append({
             "id": sid,
             "title": s["title"],
@@ -619,7 +626,6 @@ def main():
             "firstLine": first,
             "notes": s["notes"],
             "lyrics": s["lyricsVersions"],
-            "translations": s["translations"],
             "sheets": [{"file": sh["file"], "source": sh["source"]} for sh in s["sheets"]],
             "recordings": [{"file": r["file"], "title": r["title"], "album": r["album"],
                             "artist": r["artist"], "duration": r["duration"]}

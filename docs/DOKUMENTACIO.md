@@ -115,7 +115,7 @@ Az alkalmazás **egy-Activity-s Jetpack Compose + MVVM** felépítést követ:
 
 4. **Felület és navigáció (`MainActivity.kt`, `ui/screens/`, `ui/components/`)**:
    - Két fő útvonal (`NavHost`): `"list"` (`SongListScreen`) és `"detail/{songId}"` (`SongDetailScreen`).
-   - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Visszaitatás`, `Kotta`, `Verziók`). Ha egy nótához visszaitatás tartozik (13 nótánál), a `Visszaitatás` fül külön választható opcióként jelenik meg.
+   - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Kotta`, `Verziók`). Ha egy nótához több szövegváltozat vagy forrás tartozik (pl. *Dal az Elnökhöz* 1–3. változata, *Nóták 2023* és *Kollegalitás* változatok), a `Szöveg` fül tetején a **Szövegváltozatok** választóval közvetlenül váltható az összes verzió.
    - A kottaképek (`GIF`/`JPG`) aszinkron módon (`Dispatchers.IO`) töltődnek be `BitmapFactory`-val, és egy dedikált teljes képernyős dialógusban (`FullscreenSheetDialog`) 100%–450% között szabadon nagyíthatók és mozgathatók.
    - A `KeepScreenOnEffect` a részletoldalon aktívan tartja a kijelzőt (`FLAG_KEEP_SCREEN_ON`), amíg a felhasználó ki nem kapcsolja a felső sávban.
 
@@ -201,6 +201,9 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.3.0` (`versionCode 4`)**
+  - A hibás **`Visszaitatás`** fül és adatmező eltávolítása; a nóta részletezőben újra letisztult `Szöveg` | `Kotta` | `Verziók` elrendezés jelenik meg.
+  - Az összes alternatív szövegváltozat (pl. *Dal az Elnökhöz* 1–3. változat, *A vén kaszás*, *Adná az ég*, *Elázott holmit szállított…*, *Hű cimborák együtt ülünk…*, *Flandorffer utca*, *Koccints! Selmecünk…*) közvetlenül a **`Szöveg`** fülön, több sorba törő **Szövegváltozatok** választógombokkal olvasható és váltható.
 - **`v1.2.0` (`versionCode 3`)**
   - Mind a 411 hangfelvétel **2-menetes EBU R128 hangerő-normalizálása** (`-12 LUFS`, `-1.0 dBTP` csúcskorlátozással) az eredeti forrásfájlokból: a korábban halk felvételek (+6…+17 dB-lel hangosabbak lettek) és a túlvezérelt felvételek is egységes, tiszta, torzításmentes hangerőn szólnak.
   - A külön fül átnevezése **`Visszaitatás`**-ra (korsó ikonnal).

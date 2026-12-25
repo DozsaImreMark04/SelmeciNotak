@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ScreenLockPortrait
-import androidx.compose.material.icons.filled.SportsBar
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
@@ -42,7 +42,6 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,10 +80,10 @@ import hu.selmec.notak.ui.components.MiniPlayerBar
 import hu.selmec.notak.ui.components.SheetMusicCard
 import hu.selmec.notak.ui.components.SongPlayerDock
 
-private enum class DetailTab { LYRICS, TRANSLATIONS, SHEETS, VERSIONS }
+private enum class DetailTab { LYRICS, SHEETS, VERSIONS }
 
 private val SPEAKER_REGEX = Regex(
-    "^((?:Szóló|Kar|Kórus|Ref\\.?|Refrén|Korsómester|Alvég|Felvég|Elnök|Praeses|Balek|Firma|Mind|Másik fordítás)\\s*:)(.*)$"
+    "^((?:Szóló|Kar|Kórus|Ref\\.?|Refrén|Korsómester|Alvég|Felvég|Elnök|Praeses|Balek|Firma|Mind|Itatás|Mesélő|Vsz\\.?|Soproni verzió|Másik fordítás)\\s*:)(.*)$"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,7 +110,6 @@ fun SongDetailScreen(
     val availableTabs = remember(song.id) {
         buildList {
             if (song.hasLyrics) add(DetailTab.LYRICS)
-            if (song.hasTranslations) add(DetailTab.TRANSLATIONS)
             if (song.hasSheets) add(DetailTab.SHEETS)
             if (song.hasRecordings) add(DetailTab.VERSIONS)
         }
@@ -122,7 +120,6 @@ fun SongDetailScreen(
     val currentTab = availableTabs.getOrNull(safeTabIndex)
 
     var selectedLyricsVersion by rememberSaveable(song.id) { mutableIntStateOf(0) }
-    var selectedTranslationVersion by rememberSaveable(song.id) { mutableIntStateOf(0) }
     var fullscreenSheet by remember { mutableStateOf<SheetMusic?>(null) }
 
     fullscreenSheet?.let { sheet ->
@@ -223,7 +220,6 @@ fun SongDetailScreen(
                 .padding(innerPadding),
         ) {
             if (availableTabs.size > 1) {
-                val compactTabs = availableTabs.size >= 4
                 PrimaryTabRow(
                     selectedTabIndex = safeTabIndex,
                     containerColor = MaterialTheme.colorScheme.background,
@@ -231,52 +227,29 @@ fun SongDetailScreen(
                 ) {
                     availableTabs.forEachIndexed { idx, tab ->
                         val (label, icon) = when (tab) {
-                            DetailTab.LYRICS -> "Szöveg" to Icons.Outlined.Description
-                            DetailTab.TRANSLATIONS -> (if (song.translations.size > 1) "Visszaitatás (${song.translations.size})" else "Visszaitatás") to Icons.Filled.SportsBar
+                            DetailTab.LYRICS -> (if (song.lyrics.size > 1) "Szöveg (${song.lyrics.size})" else "Szöveg") to Icons.Outlined.Description
                             DetailTab.SHEETS -> (if (song.sheets.size > 1) "Kotta (${song.sheets.size})" else "Kotta") to Icons.AutoMirrored.Filled.QueueMusic
                             DetailTab.VERSIONS -> "Verziók (${song.recordings.size})" to Icons.Filled.LibraryMusic
                         }
-                        if (compactTabs) {
-                            Tab(
-                                selected = safeTabIndex == idx,
-                                onClick = { selectedTabIndex = idx },
-                                icon = {
+                        Tab(
+                            selected = safeTabIndex == idx,
+                            onClick = { selectedTabIndex = idx },
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = icon,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(16.dp),
                                     )
-                                },
-                                text = {
+                                    Spacer(Modifier.width(5.dp))
                                     Text(
                                         text = label,
-                                        style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                },
-                            )
-                        } else {
-                            Tab(
-                                selected = safeTabIndex == idx,
-                                onClick = { selectedTabIndex = idx },
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            text = label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                },
-                            )
-                        }
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -296,14 +269,6 @@ fun SongDetailScreen(
                     } else {
                         null
                     },
-                )
-
-                DetailTab.TRANSLATIONS -> TranslationsTabContent(
-                    song = song,
-                    selectedVersion = selectedTranslationVersion,
-                    onSelectVersion = { selectedTranslationVersion = it },
-                    fontSizeSp = lyricsFontSize,
-                    onChangeFontSize = onChangeFontSize,
                 )
 
                 DetailTab.SHEETS -> SheetsTabContent(
@@ -328,6 +293,7 @@ fun SongDetailScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LyricsTabContent(
     song: Song,
@@ -427,11 +393,21 @@ private fun LyricsTabContent(
             )
         }
 
-        // Ha több szövegforrás van (pl. Nóták 2023 + Kollegalitás), forrásválasztó
+        // Ha több szövegverzió / forrás van (pl. Dal az Elnökhöz 1–3. változat, Nóták 2023 + Kollegalitás)
         if (song.lyrics.size > 1) {
             Spacer(Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(song.lyrics) { index, lv ->
+            Text(
+                text = "Szövegváltozatok (${song.lyrics.size})",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                song.lyrics.forEachIndexed { index, lv ->
                     FilterChip(
                         selected = index == safeIndex,
                         onClick = { onSelectVersion(index) },
@@ -512,133 +488,6 @@ private fun LyricsTabContent(
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun TranslationsTabContent(
-    song: Song,
-    selectedVersion: Int,
-    onSelectVersion: (Int) -> Unit,
-    fontSizeSp: Float,
-    onChangeFontSize: (Float) -> Unit,
-) {
-    val scrollState = rememberScrollState()
-    val safeIndex = selectedVersion.coerceIn(0, (song.translations.size - 1).coerceAtLeast(0))
-    val trans = song.translations.getOrNull(safeIndex) ?: return
-    val accentColor = MaterialTheme.colorScheme.primary
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.SportsBar,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (song.translations.size > 1) {
-                        "${song.translations.size} visszaitatás"
-                    } else {
-                        "Visszaitatás"
-                    },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            // Betűméret váltó
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { onChangeFontSize(-1.5f) },
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.TextDecrease,
-                            contentDescription = "Kisebb betű",
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Text(
-                        text = "${fontSizeSp.toInt()}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    IconButton(
-                        onClick = { onChangeFontSize(1.5f) },
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.TextIncrease,
-                            contentDescription = "Nagyobb betű",
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        if (song.translations.size > 1) {
-            Spacer(Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(song.translations) { index, tr ->
-                    FilterChip(
-                        selected = index == safeIndex,
-                        onClick = { onSelectVersion(index) },
-                        label = {
-                            Text(
-                                text = tr.source,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        val styled = remember(trans.text, accentColor) {
-            formatLyricsAnnotated(trans.text, accentColor)
-        }
-
-        SelectionContainer {
-            Text(
-                text = styled,
-                fontFamily = FontFamily.Serif,
-                fontSize = fontSizeSp.sp,
-                lineHeight = (fontSizeSp * 1.52f).sp,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = "Forrás: ${trans.source}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Spacer(Modifier.height(24.dp))
     }
 }

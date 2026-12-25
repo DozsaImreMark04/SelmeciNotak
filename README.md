@@ -21,7 +21,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 - **Ékezetfüggetlen gyorskeresés:** Keresés címre, alternatív címre és **dalszövegrészletre** is (a találati kártyán megmutatja a megtalált dalsort).
 - **Kategóriák és szűrők:** *Himnuszok*, *Szakestélyek dalai*, *Szaknóták*, *További Bursch-nóták*, *Egyéb nóták*, *Kedvencek* + gyors szűrőgombok (`Hanggal`, `Kottával`, `2+ verzió`) és többféle rendezés (*ABC*, *Legtöbb felvétel*, *Kottás elöl*).
 - **Kottanézegető:** Éles fehér kottalap (sötét módban is kényelmesen olvasható), rákoppintva teljes képernyős, kétujjas és dupla koppintásos nagyítással.
-- **Külön `Visszaitatás` fül:** A visszaitatással / alternatív szövegváltozattal rendelkező nótáknál (13 dalnál, pl. *A vén kaszás*, *Adná az ég*, *Dal az Elnökhöz*, *Elázott holmit szállított…*, *Hű cimborák együtt ülünk…*) a visszaitatás külön választható `Visszaitatás` fülön jelenik meg a `Szöveg`, `Kotta` és `Verziók` mellett.
+- **Több szövegverzió egy helyen:** A több szövegváltozattal vagy forrással rendelkező nótáknál (pl. *Dal az Elnökhöz* 1–3. változat, *A vén kaszás*, *Adná az ég*, *Elázott holmit szállított…*, *Hű cimborák együtt ülünk…*, *Flandorffer utca*) közvetlenül a `Szöveg` fülön, a **Szövegváltozatok** választóval válthatsz az összes elérhető változat között.
 - **Egységes, hangos hangzás:** Minden felvétel 2-menetes EBU R128 hangerő-normalizálással (`-12 LUFS`, `-1.0 dBTP` csúcskorlátozással) van konvertálva, így a korábban halk felvételek is tisztán, hangosan és torzításmentesen szólnak.
 - **Olvasóbarát szövegnézet:** Állítható betűméret (`A−` / `A+`), kijelölhető szöveg, automatikus szólam-kiemelés (`Szóló:`, `Kar:`, `Ref.:`, `Másik fordítás:`), szövegforrás-váltó (*Nóták 2023* / *Kollegalitás*), valamint *Háttér és történet* kártya.
 - **Két téma + képernyő ébren tartása:** Meleg pergamen világos téma (*Daloskönyv*) és esti sötét téma (*Bányalámpa*), valamint bekapcsolható képernyő-ébrentartás nótázás közben.
@@ -30,7 +30,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 
 ## Gyors telepítés telefonra (APK)
 
-A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.2.0.apk`, ~260 MB).
+A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.3.0.apk`, ~260 MB).
 
 1. Töltsd le az `.apk` fájlt az Android telefonodra (Android 8.0 / API 26 vagy újabb szükséges).
 2. Nyisd meg a Fájlkezelőben, és engedélyezd az *Ismeretlen alkalmazások telepítése* opciót.

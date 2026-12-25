@@ -19,13 +19,11 @@ data class Song(
     val firstLine: String = "",
     val notes: String = "",
     val lyrics: List<LyricsVersion> = emptyList(),
-    val translations: List<LyricsVersion> = emptyList(),
     val sheets: List<SheetMusic> = emptyList(),
     val recordings: List<Recording> = emptyList(),
     val search: String = "",
 ) {
     val hasLyrics: Boolean get() = lyrics.isNotEmpty()
-    val hasTranslations: Boolean get() = translations.isNotEmpty()
     val hasSheets: Boolean get() = sheets.isNotEmpty()
     val hasRecordings: Boolean get() = recordings.isNotEmpty()
     val hasMultipleVersions: Boolean get() = recordings.size > 1
@@ -38,12 +36,14 @@ data class LyricsVersion(
 ) {
     val shortSource: String
         get() = when {
+            source.startsWith("Nóták 2023 daloskönyv – ") ->
+                "Nóták 2023 – " + source.substringAfter(" – ")
             source.startsWith("Nóták 2023 daloskönyv (") ->
                 "Nóták 2023 – " + source.substringAfter("(").removeSuffix(")")
             source.contains("2023") -> "Nóták 2023"
             source.contains("Kollegalitás") && source.contains(" – ") ->
                 "Kollegalitás – " + source.substringAfter(" – ")
-            source.contains("Kollegalitás") -> "Kollegalitás (Dunaújváros)"
+            source.contains("Kollegalitás") -> "Kollegalitás"
             source.contains("MusicXML") -> "Saját kotta"
             else -> source
         }
