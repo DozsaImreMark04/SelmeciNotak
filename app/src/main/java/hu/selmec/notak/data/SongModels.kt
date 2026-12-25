@@ -19,11 +19,13 @@ data class Song(
     val firstLine: String = "",
     val notes: String = "",
     val lyrics: List<LyricsVersion> = emptyList(),
+    val translations: List<LyricsVersion> = emptyList(),
     val sheets: List<SheetMusic> = emptyList(),
     val recordings: List<Recording> = emptyList(),
     val search: String = "",
 ) {
     val hasLyrics: Boolean get() = lyrics.isNotEmpty()
+    val hasTranslations: Boolean get() = translations.isNotEmpty()
     val hasSheets: Boolean get() = sheets.isNotEmpty()
     val hasRecordings: Boolean get() = recordings.isNotEmpty()
     val hasMultipleVersions: Boolean get() = recordings.size > 1

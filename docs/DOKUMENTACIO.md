@@ -115,7 +115,7 @@ Az alkalmazás **egy-Activity-s Jetpack Compose + MVVM** felépítést követ:
 
 4. **Felület és navigáció (`MainActivity.kt`, `ui/screens/`, `ui/components/`)**:
    - Két fő útvonal (`NavHost`): `"list"` (`SongListScreen`) és `"detail/{songId}"` (`SongDetailScreen`).
-   - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Kotta`, `Verziók`).
+   - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Fordítás`, `Kotta`, `Verziók`). Ha egy nótához több magyar fordítás tartozik (13 nótánál), a `Fordítás` fül külön választható opcióként jelenik meg.
    - A kottaképek (`GIF`/`JPG`) aszinkron módon (`Dispatchers.IO`) töltődnek be `BitmapFactory`-val, és egy dedikált teljes képernyős dialógusban (`FullscreenSheetDialog`) 100%–450% között szabadon nagyíthatók és mozgathatók.
    - A `KeepScreenOnEffect` a részletoldalon aktívan tartja a kijelzőt (`FLAG_KEEP_SCREEN_ON`), amíg a felhasználó ki nem kapcsolja a felső sávban.
 
