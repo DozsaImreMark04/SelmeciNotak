@@ -8,6 +8,7 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class hu.selmec.notak.data.**$$serializer { *; }
+-keep class hu.selmec.notak.data.** { *; }
 -keepclassmembers class hu.selmec.notak.data.** {
     *** Companion;
 }

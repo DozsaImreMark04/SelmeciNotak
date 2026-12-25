@@ -25,7 +25,9 @@ ASSET_AUDIO = ROOT / "app" / "src" / "main" / "assets" / "audio"
 SELMEC = Path(r"C:\Users\dozsa\Desktop\mappák\Selmec")
 DOWNLOADS = Path(r"C:\Users\dozsa\Downloads")
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
-BITRATE = "48k"
+BITRATE = "24k"
+CHANNELS = "1"
+FRAME_DURATION = "40"
 # EBU R128 célhangerő: -12 LUFS (telefon hangszórón is hangos, tiszta, 0 clipping -1.0 dBTP limittel)
 TARGET_I = -12.0
 TARGET_TP = -1.0
@@ -152,7 +154,7 @@ def measure_loudness(src: Path):
     """1. menet: megméri a forrásfájl EBU R128 hangerejét a lineáris 2-menetes normalizáláshoz."""
     af = f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:LRA={TARGET_LRA}:print_format=json"
     r = subprocess.run(
-        [FFMPEG, "-hide_banner", "-i", str(src), "-vn", "-af", af, "-f", "null", "-"],
+        [FFMPEG, "-hide_banner", "-i", str(src), "-vn", "-ac", CHANNELS, "-af", af, "-f", "null", "-"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     m = re.search(r"\{[^{}]+\}", r.stderr, re.S)
@@ -186,8 +188,9 @@ def convert(item, force=False):
         else:
             af = f"loudnorm=I={TARGET_I}:TP={TARGET_TP}:LRA={TARGET_LRA}"
         r = subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-i", str(src),
-                            "-vn", "-map_metadata", "-1", "-af", af, "-ar", "48000", "-ac", "2",
-                            "-c:a", "libopus", "-b:a", BITRATE, "-vbr", "on", "-application", "audio", str(tmp)],
+                            "-vn", "-map_metadata", "-1", "-af", af, "-ar", "48000", "-ac", CHANNELS,
+                            "-c:a", "libopus", "-b:a", BITRATE, "-vbr", "on", "-compression_level", "10",
+                            "-frame_duration", FRAME_DURATION, "-application", "audio", str(tmp)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             print("HIBA:", src, r.stderr[-300:])
@@ -201,12 +204,46 @@ def convert(item, force=False):
             "srcSize": src.stat().st_size}
 
 
+def recompress_existing():
+    """A meglévő, már -12 LUFS-ra normalizált assets/audio/*.ogg fájlokat újrakódolja mono 24k Opus-ra."""
+    files = sorted(ASSET_AUDIO.glob("*.ogg"))
+    before = sum(f.stat().st_size for f in files)
+    print(f"{len(files)} meglévő felvétel újratömörítése mono {BITRATE} Opus-ra (frame {FRAME_DURATION} ms)…")
+
+    def work(path: Path):
+        tmp = path.with_suffix(".tmp.ogg")
+        r = subprocess.run(
+            [FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-i", str(path),
+             "-vn", "-map_metadata", "-1", "-ar", "48000", "-ac", CHANNELS,
+             "-af", "alimiter=limit=0.89:level=false",
+             "-c:a", "libopus", "-b:a", BITRATE, "-vbr", "on",
+             "-compression_level", "10", "-frame_duration", FRAME_DURATION,
+             "-application", "audio", str(tmp)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        if r.returncode != 0:
+            print("HIBA:", path.name, r.stderr[-200:])
+            if tmp.exists():
+                tmp.unlink()
+            return False
+        os.replace(tmp, path)
+        return True
+
+    with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as ex:
+        ok = sum(1 for x in ex.map(work, files) if x)
+    after = sum(f.stat().st_size for f in ASSET_AUDIO.glob("*.ogg"))
+    print(f"Kész: {ok}/{len(files)} fájl | {before/1024/1024:.2f} MB -> {after/1024/1024:.2f} MB ({after/before*100:.1f}%)")
+
+
 def main():
+    if "--recompress-existing" in sys.argv[1:]:
+        recompress_existing()
+        return
     force = "--force" in sys.argv[1:]
     ASSET_AUDIO.mkdir(parents=True, exist_ok=True)
     items = collect()
     mode = "újrakonvertálás 2-menetes loudnorm-mal" if force else "konvertálás"
-    print(f"{len(items)} felvétel, {mode} {BITRATE} Opus-ra ({TARGET_I} LUFS)…")
+    print(f"{len(items)} felvétel, {mode} mono {BITRATE} Opus-ra ({TARGET_I} LUFS)…")
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as ex:
         results = [r for r in ex.map(lambda it: convert(it, force=force), items) if r]
     keep = {r["file"].split("/")[1] for r in results}

@@ -2,7 +2,7 @@
 
 Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nótáinak böngészéséhez, dalszövegeinek és kottáinak olvasásához, valamint több előadói változat egyetlen koppintással történő meghallgatásához.
 
-> **Tartalom:** **254 nóta** • **230 dalszöveg** (több forrásból + történeti háttérjegyzetekkel) • **106 kotta** • **184 hanggal rendelkező nóta**, összesen **411 egyedi Opus (`.ogg`) felvétellel** (~10,5 óra hanganyag).
+> **Tartalom:** **254 nóta** • **230 dalszöveg** (több forrásból + történeti háttérjegyzetekkel) • **106 kotta** (WebP) • **184 hanggal rendelkező nóta**, összesen **411 egyedi mono Opus (`.ogg`) felvétellel** (~10,2 óra hanganyag).
 
 ---
 
@@ -16,7 +16,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 
 ## Főbb funkciók
 
-- **Teljesen offline működés:** Minden szöveg, kotta és hangfelvétel (48 kbps VBR Opus) be van csomagolva az alkalmazásba – internetkapcsolat nélkül is használható szakestélyen, kiránduláson vagy próbán.
+- **Teljesen offline működés:** Minden szöveg, kotta (WebP) és hangfelvétel (24 kbps VBR mono Opus) be van csomagolva az alkalmazásba – internetkapcsolat nélkül is használható szakestélyen, kiránduláson vagy próbán.
 - **Több verzió egy nótához:** Sok nótához 2–8 különböző előadás érhető el (pl. *Praeses dala* – 8, *Az öreg diák dala* – 8, *Gaudeamus* – 7, *Krampampuli* – 7, *Bányász Himnusz* – 6, *Erdész Himnusz* – 6, *Kohász Himnusz* – 6 változat). A lejátszó alsó sávjában **egyetlen koppintással válthatsz a felvételek között**, miközben a kottát vagy a szöveget olvasod.
 - **Ékezetfüggetlen gyorskeresés:** Keresés címre, alternatív címre és **dalszövegrészletre** is (a találati kártyán megmutatja a megtalált dalsort).
 - **Kategóriák és szűrők:** *Himnuszok*, *Szakestélyek dalai*, *Szaknóták*, *További Bursch-nóták*, *Egyéb nóták*, *Kedvencek* + gyors szűrőgombok (`Hanggal`, `Kottával`, `2+ verzió`) és többféle rendezés (*ABC*, *Legtöbb felvétel*, *Kottás elöl*).
@@ -30,7 +30,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 
 ## Gyors telepítés telefonra (APK)
 
-A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.3.0.apk`, ~260 MB).
+A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.4.0.apk`, ~104 MB).
 
 1. Töltsd le az `.apk` fájlt az Android telefonodra (Android 8.0 / API 26 vagy újabb szükséges).
 2. Nyisd meg a Fájlkezelőben, és engedélyezd az *Ismeretlen alkalmazások telepítése* opciót.
@@ -56,9 +56,9 @@ git clone https://github.com/DozsaImreMark04/SelmeciNotak.git
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-.\gradlew.bat assembleDebug
+.\gradlew.bat assembleRelease
 ```
-A kész APK helye: `app/build/outputs/apk/debug/app-debug.apk`.
+A kész, R8-cal optimalizált Release APK helye: `app/build/outputs/apk/release/app-release.apk`.
 
 ---
 

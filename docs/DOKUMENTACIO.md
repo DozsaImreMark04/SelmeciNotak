@@ -20,9 +20,9 @@ egységes, gyorsan kereshető, nótázás közben is kényelmesen olvasható fel
 | Dalszöveggel rendelkező nóták | **230** (több nótánál 2–3 szövegforrás) |
 | Kottával rendelkező nóták | **106** (összesen 113 kottakép) |
 | Hangfelvétellel rendelkező nóták | **184** |
-| Egyedi hangfelvételek száma | **411** (~10,5 óra, 48 kbps VBR Opus) |
-| Beágyazott assets összmérete | ~239 MB |
-| Debug APK mérete | ~260 MB (`minSdk 26`, Android 8.0+) |
+| Egyedi hangfelvételek száma | **411** (~10,2 óra, 24 kbps VBR mono Opus) |
+| Beágyazott assets összmérete | ~102,8 MB (hang: 99,0 MB, WebP kották: 3,2 MB, JSON: 0,6 MB) |
+| Release APK mérete (R8 minifikált) | **~104,4 MB** (`minSdk 26`, Android 8.0+) |
 
 ---
 
@@ -72,8 +72,8 @@ SelmeciNotak/
         ├── AndroidManifest.xml
         ├── assets/
         │   ├── catalog.json               # Összeállított nótakatalógus
-        │   ├── audio/*.ogg                # 411 db Opus hangfelvétel
-        │   └── kotta/*.(gif|jpg)          # 113 db kottakép
+        │   ├── audio/*.ogg                # 411 db mono Opus hangfelvétel
+        │   └── kotta/*.webp               # 113 db WebP kottakép
         ├── res/                           # Adaptív ikon, témák, erőforrások
         └── java/hu/selmec/notak/
             ├── MainActivity.kt            # Belépési pont, NavHost, KeepScreenOn, SystemBars
@@ -179,9 +179,9 @@ pip install pymupdf pillow imageio-ffmpeg
    python tools/prepare_audio.py
    python tools/build_catalog.py
    ```
-   - `prepare_audio.py`: összegyűjti a hangfájlokat, 2-menetes EBU R128 hangerő-normalizálással (`-12 LUFS`, `-1.0 dBTP` True Peak limittel) konvertálja őket 48 kbps VBR Opus-ra (`app/src/main/assets/audio/<hash>.ogg`); `--force` kapcsolóval minden fájl újrakonvertálható.
-   - `build_catalog.py`: feldolgozza a `Nóták 2023.pdf` és Kollegalitás HTML/GIF forrásokat, pontos és fuzzy egyezéssel (+ alias-táblával) párosítja a hangfelvételeket, kiszűri az azonos bitméretű és hosszúságú duplikátumokat, törli a fel nem használt `.ogg` fájlokat, és kiírja az új `catalog.json`-t + `tools/_work/match_report.txt` ellenőrző riportot.
-3. Fordítsd újra az alkalmazást Android Studióban vagy parancssorból (`.\gradlew.bat assembleDebug`).
+   - `prepare_audio.py`: összegyűjti a hangfájlokat, 2-menetes EBU R128 hangerő-normalizálással (`-12 LUFS`, `-1.0 dBTP` True Peak limittel) konvertálja őket 24 kbps VBR mono Opus-ra (40 ms keret, `app/src/main/assets/audio/<hash>.ogg`); `--force` kapcsolóval minden fájl újrakonvertálható.
+   - `build_catalog.py`: feldolgozza a `Nóták 2023.pdf` és Kollegalitás HTML/GIF forrásokat, WebP-re konvertálja a kottákat (GIF → veszteségmentes WebP, JPG → `q=70` WebP), pontos és fuzzy egyezéssel (+ alias-táblával) párosítja a hangfelvételeket, kiszűri a duplikátumokat, törli a fel nem használt `.ogg` fájlokat, és kiírja az új `catalog.json`-t + `tools/_work/match_report.txt` ellenőrző riportot.
+3. Fordítsd újra az alkalmazást Android Studióban vagy parancssorból (`.\gradlew.bat assembleRelease`).
 
 ---
 
@@ -201,6 +201,11 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.4.0` (`versionCode 5`)**
+  - **60%-os APK méretcsökkentés (261,0 MB → 104,4 MB):**
+    - Áttérés **R8-cal minifikált és erőforrás-zsugorított Release buildre** (`classes.dex`: 20,3 MB → **1,73 MB**).
+    - Mind a 411 hangfelvétel átalakítása **24 kbps VBR mono Ogg Opus**-ra (40 ms keret, `-1,0 dB` csúcskorlátozóval, `-12 LUFS` hangerejének megtartásával: 235,1 MB → **99,0 MB**).
+    - Mind a 113 kottakép konvertálása **WebP**-re (110 GIF → veszteségmentes WebP, 3 JPG → `q=70` WebP: 4,82 MB → **3,17 MB**).
 - **`v1.3.0` (`versionCode 4`)**
   - A hibás **`Visszaitatás`** fül és adatmező eltávolítása; a nóta részletezőben újra letisztult `Szöveg` | `Kotta` | `Verziók` elrendezés jelenik meg.
   - Az összes alternatív szövegváltozat (pl. *Dal az Elnökhöz* 1–3. változat, *A vén kaszás*, *Adná az ég*, *Elázott holmit szállított…*, *Hű cimborák együtt ülünk…*, *Flandorffer utca*, *Koccints! Selmecünk…*) közvetlenül a **`Szöveg`** fülön, több sorba törő **Szövegváltozatok** választógombokkal olvasható és váltható.

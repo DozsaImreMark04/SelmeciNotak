@@ -12,13 +12,15 @@ android {
         applicationId = "hu.selmec.notak"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -36,7 +38,7 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("ogg")
+        noCompress += listOf("ogg", "webp")
     }
 }
 

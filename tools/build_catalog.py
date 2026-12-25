@@ -16,9 +16,11 @@ import shutil
 import sys
 import unicodedata
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pymupdf
+from PIL import Image
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -474,6 +476,15 @@ def extract_musicxml_lyrics(path: Path) -> str:
     return "\n\n".join(lines)
 
 
+def save_kotta_webp(src: Path, dst: Path):
+    """Kottaképek konvertálása WebP-re: GIF/PNG -> veszteségmentes (éles vonalak), JPG -> lossy q=70."""
+    im = Image.open(src).convert("RGB")
+    if src.suffix.lower() in (".jpg", ".jpeg"):
+        im.save(dst, "WEBP", quality=70, method=6)
+    else:
+        im.save(dst, "WEBP", lossless=True, quality=80, method=4)
+
+
 def main():
     cat = Catalog()
 
@@ -500,6 +511,7 @@ def main():
     koll = parse_kollegalitas()
     print("Kollegalitás dalok:", len(koll))
     koll_by_file = {}
+    kotta_jobs = []
     for k in koll:
         # A Kollegalitás eredeti oldalán az oh_volna_bar.html hibásan az 1848 szövegét tartalmazza
         if k["file"].lower() == "oh_volna_bar.html":
@@ -530,16 +542,16 @@ def main():
             ghash = hashlib.sha1(g.read_bytes()).hexdigest()
             if any(sh.get("_hash") == ghash for sh in s["sheets"]):
                 continue
-            name = f"koll_{g.stem}{g.suffix.lower()}"
-            shutil.copy2(g, KOTTA_OUT / name)
+            name = f"koll_{g.stem}.webp"
+            kotta_jobs.append((g, KOTTA_OUT / name))
             s["sheets"].append({"file": f"kotta/{name}", "source": SRC_KOLL, "_hash": ghash})
 
     for j in sorted(KOTTAK_JPG.glob("*.jpg")):
         jt = {"Bányász pohár": "Bányász pohárköszöntő"}.get(j.stem, j.stem)
         found = cat.find(j.stem)
         s = found[0] if found else cat.add({"title": jt, "section": "Nóták mappa"})
-        name = f"notak_{slugify(j.stem)}.jpg"
-        shutil.copy2(j, KOTTA_OUT / name)
+        name = f"notak_{slugify(j.stem)}.webp"
+        kotta_jobs.append((j, KOTTA_OUT / name))
         s["sheets"].insert(0, {"file": f"kotta/{name}", "source": "Nóták mappa (saját kotta)"})
         if j.stem == "Bányász pohár" and not s["lyricsVersions"]:
             mxml = SELMEC / "Nóták" / "Musicxml" / "Banyasz_poharkoszonto.musicxml"
@@ -548,6 +560,12 @@ def main():
                     "source": "Nóták mappa (MusicXML)",
                     "text": extract_musicxml_lyrics(mxml),
                 })
+
+    unique_jobs = {dst: src for src, dst in kotta_jobs}
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        list(ex.map(lambda item: save_kotta_webp(item[1], item[0]), unique_jobs.items()))
+    kotta_mb = sum(p.stat().st_size for p in KOTTA_OUT.glob("*.webp")) / 1024 / 1024
+    print(f"Kották WebP-re konvertálva: {len(unique_jobs)} db ({kotta_mb:.2f} MB)")
 
     # felvételek
     recs = json.loads((WORK / "recordings.json").read_text(encoding="utf-8"))
