@@ -575,5 +575,9 @@ private fun findBestPreviewLine(song: Song, query: String): String {
     }
     if (song.firstLine.isNotBlank()) return song.firstLine
     val firstRec = song.recordings.firstOrNull()
-    return if (firstRec != null) "${firstRec.artist} — ${firstRec.album}" else song.section
+    return if (firstRec != null) {
+        if (firstRec.album.isNotBlank()) "${firstRec.artist} — ${firstRec.album}" else firstRec.artist
+    } else {
+        song.section
+    }
 }

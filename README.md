@@ -2,7 +2,7 @@
 
 Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nótáinak böngészéséhez, dalszövegeinek és kottáinak olvasásához, valamint több előadói változat egyetlen koppintással történő meghallgatásához.
 
-> **Tartalom:** **254 nóta** • **230 dalszöveg** (több forrásból + történeti háttérjegyzetekkel) • **106 kotta** (WebP – **mind a 106 kottás nótához tartozik hangfelvétel vagy MuseScore 4-gyel generált dallam!**) • **192 hanggal rendelkező nóta**, összesen **419 egyedi mono Opus (`.ogg`) felvétellel** (~10,3 óra hanganyag).
+> **Tartalom:** **257 nóta** • **233 dalszöveg** (több forrásból + történeti háttérjegyzetekkel és szómagyarázatokkal) • **106 kotta** (WebP – **mind a 106 kottás nótához tartozik hangfelvétel vagy zongoradallam!**) • **196 hanggal rendelkező nóta**, összesen **453 egyedi mono Opus (`.ogg`) felvétellel** (~11,3 óra hanganyag).
 
 ---
 
@@ -17,20 +17,20 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 ## Főbb funkciók
 
 - **Teljesen offline működés:** Minden szöveg, kotta (WebP) és hangfelvétel (24 kbps VBR mono Opus) be van csomagolva az alkalmazásba – internetkapcsolat nélkül is használható szakestélyen, kiránduláson vagy próbán.
-- **Több verzió egy nótához:** Sok nótához 2–8 különböző előadás érhető el (pl. *Praeses dala* – 8, *Az öreg diák dala* – 8, *Gaudeamus* – 7, *Krampampuli* – 7, *Bányász Himnusz* – 6, *Erdész Himnusz* – 6, *Kohász Himnusz* – 6 változat). A lejátszó alsó sávjában **egyetlen koppintással válthatsz a felvételek között**, miközben a kottát vagy a szöveget olvasod.
+- **Több verzió egy nótához:** Sok nótához 2–9 különböző előadás érhető el (pl. *Praeses dala* – 9, *Az öreg diák dala* – 8, *Gaudeamus* – 8, *Krampampuli* – 8, *General Poppenheimer* – 8, *Kohász Himnusz* – 7, *Öntésznóta* – 7, *Bányász Himnusz* – 6, *Erdész Himnusz* – 6 változat – köztük 34 külön jelölt **dunaújvárosi verzió**). A lejátszó alsó sávjában **egyetlen koppintással válthatsz a felvételek között**, miközben a kottát vagy a szöveget olvasod.
 - **Ékezetfüggetlen gyorskeresés:** Keresés címre, alternatív címre és **dalszövegrészletre** is (a találati kártyán megmutatja a megtalált dalsort).
 - **Kategóriák és szűrők:** *Himnuszok*, *Szakestélyek dalai*, *Szaknóták*, *További Bursch-nóták*, *Egyéb nóták*, *Kedvencek* + gyors szűrőgombok (`Hanggal`, `Kottával`, `2+ verzió`) és többféle rendezés (*ABC*, *Legtöbb felvétel*, *Kottás elöl*).
 - **Kottanézegető:** Éles fehér kottalap (sötét módban is kényelmesen olvasható), rákoppintva teljes képernyős, kétujjas és dupla koppintásos nagyítással.
 - **Több szövegverzió egy helyen:** A több szövegváltozattal vagy forrással rendelkező nótáknál (pl. *Dal az Elnökhöz* 1–3. változat, *A vén kaszás*, *Adná az ég*, *Elázott holmit szállított…*, *Hű cimborák együtt ülünk…*, *Flandorffer utca*) közvetlenül a `Szöveg` fülön, a **Szövegváltozatok** választóval válthatsz az összes elérhető változat között.
 - **Egységes, hangos hangzás:** Minden felvétel 2-menetes EBU R128 hangerő-normalizálással (`-12 LUFS`, `-1.0 dBTP` csúcskorlátozással) van konvertálva, így a korábban halk felvételek is tisztán, hangosan és torzításmentesen szólnak.
-- **Olvasóbarát szövegnézet:** Állítható betűméret (`A−` / `A+`), kijelölhető szöveg, automatikus szólam-kiemelés (`Szóló:`, `Kar:`, `Ref.:`, `Másik fordítás:`), szövegforrás-váltó (*Nóták 2023* / *Kollegalitás*), valamint *Háttér és történet* kártya.
+- **Olvasóbarát szövegnézet:** Állítható betűméret (`A−` / `A+`), kijelölhető szöveg, egységes szólam- és refrén-kiemelés (`Szóló:`, `Kar:`, `Ref.:`, `Ref.`, `Másik fordítás:`), szövegforrás-váltó (*Nóták 2023* / *Kollegalitás*), valamint *Háttér és történet* kártya szómagyarázatokkal.
 - **Két téma + képernyő ébren tartása:** Meleg pergamen világos téma (*Daloskönyv*) és esti sötét téma (*Bányalámpa*), valamint bekapcsolható képernyő-ébrentartás nótázás közben.
 
 ---
 
 ## Gyors telepítés telefonra (APK)
 
-A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.5.0.apk`, ~105 MB).
+A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.6.0.apk`, ~115 MB).
 
 1. Töltsd le az `.apk` fájlt az Android telefonodra (Android 8.0 / API 26 vagy újabb szükséges).
 2. Nyisd meg a Fájlkezelőben, és engedélyezd az *Ismeretlen alkalmazások telepítése* opciót.

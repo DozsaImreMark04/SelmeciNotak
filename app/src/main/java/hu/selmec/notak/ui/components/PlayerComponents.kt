@@ -273,18 +273,21 @@ fun SongPlayerDock(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = buildString {
-                            append(activeRecording.album)
-                            if (song.recordings.size > 1) {
-                                append(" • ${selectedIndex + 1}/${song.recordings.size}. verzió")
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val subtitle = buildList {
+                        if (activeRecording.album.isNotBlank()) add(activeRecording.album)
+                        if (song.recordings.size > 1) {
+                            add("${selectedIndex + 1}/${song.recordings.size}. verzió")
+                        }
+                    }.joinToString(" • ")
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Text(
                     text = "${formatDurationMs(displayPos)} / ${formatDurationMs(durationMs)}",

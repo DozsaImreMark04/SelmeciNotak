@@ -6,9 +6,9 @@ Ez a dokumentum a **Selmeci Nóták** (`hu.selmec.notak`) Android alkalmazás te
 
 ## 1. Projekt áttekintése
 
-A projekt célja egy olyan **teljesen offline**, hordozható Android daloskönyv és zenelejátszó létrehozása, amely a helyi gyűjteményben található selmeci diáknóták:
-- dalszövegeit és történeti megjegyzéseit,
-- kottáit (GIF / JPG),
+A projekt célja egy olyan **teljesen offline**, hordozható Android daloskönyv és zenelejátszó létrehozása, amely a selmeci diákhagyományok nótáinak:
+- dalszövegeit, történeti megjegyzéseit és szómagyarázatait,
+- kottáit (WebP),
 - és több különböző előadói hangfelvételét
 
 egységes, gyorsan kereshető, nótázás közben is kényelmesen olvasható felületen jeleníti meg.
@@ -16,36 +16,37 @@ egységes, gyorsan kereshető, nótázás közben is kényelmesen olvasható fel
 ### Összesített adatstatisztika
 | Mutató | Érték |
 | --- | --- |
-| Összes nóta a katalógusban | **254** |
-| Dalszöveggel rendelkező nóták | **230** (több nótánál 2–3 szövegforrás) |
+| Összes nóta a katalógusban | **257** |
+| Dalszöveggel rendelkező nóták | **233** (több nótánál 2–5 szövegváltozat) |
 | Kottával rendelkező nóták | **106** (összesen 113 kottakép) |
-| Hangfelvétellel rendelkező nóták | **192** (minden kottás nótához van hang!) |
-| Egyedi hangfelvételek száma | **419** (~10,3 óra, 24 kbps VBR mono Opus, benne 8 MuseScore 4 kottadallam) |
-| Beágyazott assets összmérete | ~103,8 MB (hang: 100,0 MB, WebP kották: 3,2 MB, JSON: 0,6 MB) |
-| Release APK mérete (R8 minifikált) | **~105,4 MB** (`minSdk 26`, Android 8.0+) |
+| Hangfelvétellel rendelkező nóták | **196** (minden kottás nótához van hang!) |
+| Egyedi hangfelvételek száma | **453** (~11,3 óra, 24 kbps VBR mono Opus) |
+| Beágyazott assets összmérete | ~113,1 MB (hang: 109,3 MB, WebP kották: 3,2 MB, JSON: 0,7 MB) |
+| Release APK mérete (R8 minifikált) | **~115 MB** (`minSdk 26`, Android 8.0+) |
 
 ---
 
 ## 2. Felhasznált források
 
-Az adatbázis (`app/src/main/assets/catalog.json`) az alábbi helyi források automatizált feldolgozásával és párosításával készült:
+Az adatbázis (`app/src/main/assets/catalog.json`) az alábbi forrásgyűjtemények automatizált feldolgozásával és párosításával készült:
 
 ### Dalszövegek és kották
-1. **`Nóták 2023.pdf`** – 231 nóta teljes dalszövege, fejezetbeosztása (*Himnuszok*, *Szakestélyek dalai*, *Szaknóták*, *További Bursch-nóták*, *Egyéb nóták*) és szerzőségi/történeti megjegyzései.
-2. **Kollegalitás Asztaltársaság (Dunaújváros) – Kottás Daljegyzet** – 114 HTML daljegyzet és 111 GIF kotta.
-3. **`Selmec/Nóták/Kották` és `Musicxml`** – további JPG kották (*Bányász pohár*, *Jöjj pajtás*, *Korhely*) és MusicXML dalszöveg (*Bányász pohárköszöntő*).
+1. **Nóták 2023 daloskönyv** – 231 nóta teljes dalszövege, fejezetbeosztása (*Himnuszok*, *Szakestélyek dalai*, *Szaknóták*, *További Bursch-nóták*, *Egyéb nóták*), szerzőségi/történeti megjegyzései és szómagyarázatai.
+2. **Kollegalitás Asztaltársaság (Dunaújváros) – Kottás Daljegyzet** – 114 daljegyzet és 110 kotta.
+3. **Kottagyűjtemény** – további nyomtatott kották (*A korhely halála*, *Bányász pohárköszöntő*, *Ragadd fülön barátom…*) és MusicXML dalszöveg (*Bányász pohárköszöntő*).
 
 ### Hangfelvétel-gyűjtemények
-- **Dudujka-völgyi Rókák** (`notázás/Dudujka_volgyi_Rokak_notak/wma`) – 133 WMA felvétel
-- **Plusz nóták / Egyéni felvételek** (`notázás/plusz noták`) – 30 MP3 / OGG / M4A felvétel (köztük Pető Márk felvétele)
+- **Dudujka-völgyi Rókák** – 133 felvétel
 - **GEO Székesfehérvár** – *30 éves jubileumi* és *Csak csengj kupa (2003)* albumok
-- **Soproni nóták** (`Soproni.zip`)
-- **Bacsó Adrián – Diákdalok** (`BACSÓ ADRIÁN - Diákdalok.zip`)
-- **Salgótarjáni Bányász-Kohász Dalkör** (`Bányász-Kohász Dalkör Salgótarján.zip`)
-- **Tatabányai Bányász Hagyományt Őrzők Férfikara – A mi dalaink**
-- **Selmeci dalok / Bursch nóták / Himnuszok** (`Selmeci dalok.zip`)
-- **Szakestély tartatik** (`Szakestély tartatik.zip`)
-- **Saját felvételek** (`Selmec/Nóták/A Korsómester dala.m4a`)
+- **Soproni nóták** – 39 felvétel
+- **Salgótarjáni Bányász-Kohász Dalkör** – 39 felvétel
+- **Dunaújváros (Dunaújvárosi verzió)** – 34 dunaújvárosi felvétel
+- **Közösségi gyűjtemény / Egyéni felvételek** – 31 felvétel (köztük Pető Márk felvétele)
+- **Tatabányai Bányász Hagyományt Őrzők Férfikara – A mi dalaink** – 24 felvétel
+- **Bacsó Adrián – Diákdalok** – 23 felvétel
+- **Szakestély tartatik** – 23 felvétel
+- **Bursch nóták / Selmeci dalok** – 32 felvétel
+- **Zongora** – 8 kottából készült zongoradallam
 
 ---
 
@@ -65,14 +66,19 @@ SelmeciNotak/
 ├── gradle.properties                      # JVM és AGP opciók
 ├── tools/
 │   ├── prepare_audio.py                   # Hangfájlok gyűjtése és Opus konverzió
-│   └── build_catalog.py                   # PDF/HTML/kotta feldolgozás és párosítás
+│   ├── build_catalog.py                   # Daloskönyv/kotta feldolgozás és párosítás
+│   ├── import_dunaujvaros_yt.py           # Dunaújvárosi YouTube-felvételek importja
+│   ├── extra_songs.json                   # Kiegészítő nótaszövegek
+│   ├── generate_kotta_musicxml.py         # MusicXML partitúrák előállítása
+│   ├── render_kotta_melodies.py           # MuseScore 4 dallam-renderelés
+│   └── musicxml/*.musicxml                # 8 kottás nóta MusicXML partitúrája
 └── app/
     ├── build.gradle.kts                   # Alkalmazás-modul (Compose, Media3, noCompress ogg)
     └── src/main/
         ├── AndroidManifest.xml
         ├── assets/
         │   ├── catalog.json               # Összeállított nótakatalógus
-        │   ├── audio/*.ogg                # 411 db mono Opus hangfelvétel
+        │   ├── audio/*.ogg                # 453 db mono Opus hangfelvétel
         │   └── kotta/*.webp               # 113 db WebP kottakép
         ├── res/                           # Adaptív ikon, témák, erőforrások
         └── java/hu/selmec/notak/
@@ -142,7 +148,7 @@ Az alkalmazás **egy-Activity-s Jetpack Compose + MVVM** felépítést követ:
       ],
       "sheets": [
         {
-          "file": "kotta/koll_banyasz_himnusz.gif",
+          "file": "kotta/koll_banyasz_himnusz.webp",
           "source": "Kollegalitás Asztaltársaság (Dunaújváros) daljegyzet"
         }
       ],
@@ -165,7 +171,7 @@ Az alkalmazás **egy-Activity-s Jetpack Compose + MVVM** felépítést követ:
 
 ## 6. Adatfeldolgozó pipeline és új nóták hozzáadása
 
-A `tools/` mappában két Python szkript található, amelyekkel bármikor frissíthető a daloskönyv, ha új felvételek vagy kották kerülnek a `Selmec/notázás` mappába:
+A `tools/` mappában található Python szkriptekkel bármikor frissíthető a daloskönyv egy tetszőleges forrásmappából (`--sources <forrásmappa>` vagy `SELMEC_SOURCES_DIR` környezeti változóval):
 
 ### Szükséges Python csomagok
 ```bash
@@ -173,21 +179,21 @@ pip install pymupdf pillow imageio-ffmpeg
 ```
 
 ### Futtatás új fájlok hozzáadása után
-1. Másold az új `.mp3`, `.m4a`, `.ogg`, `.wma` vagy `.wav` fájlokat a `Selmec/notázás/` mappába vagy annak bármely almappájába (pl. `plusz noták`).
+1. Helyezd el az új `.mp3`, `.m4a`, `.ogg`, `.wma` vagy `.wav` fájlokat a forrásgyűjtemény megfelelő mappájába.
 2. Futtasd sorban a két szkriptet a projekt gyökeréből:
    ```powershell
-   python tools/prepare_audio.py
-   python tools/build_catalog.py
+   python tools/prepare_audio.py --sources <forrásmappa>
+   python tools/build_catalog.py --sources <forrásmappa>
    ```
    - `prepare_audio.py`: összegyűjti a hangfájlokat, 2-menetes EBU R128 hangerő-normalizálással (`-12 LUFS`, `-1.0 dBTP` True Peak limittel) konvertálja őket 24 kbps VBR mono Opus-ra (40 ms keret, `app/src/main/assets/audio/<hash>.ogg`); `--force` kapcsolóval minden fájl újrakonvertálható.
-   - `build_catalog.py`: feldolgozza a `Nóták 2023.pdf` és Kollegalitás HTML/GIF forrásokat, WebP-re konvertálja a kottákat (GIF → veszteségmentes WebP, JPG → `q=70` WebP), pontos és fuzzy egyezéssel (+ alias-táblával) párosítja a hangfelvételeket, kiszűri a duplikátumokat, törli a fel nem használt `.ogg` fájlokat, és kiírja az új `catalog.json`-t + `tools/_work/match_report.txt` ellenőrző riportot.
+   - `build_catalog.py`: feldolgozza a daloskönyv és daljegyzet forrásokat, egységesíti a refrén- és szólamjelöléseket, WebP-re konvertálja a kottákat (GIF → veszteségmentes WebP, JPG → `q=70` WebP), pontos és fuzzy egyezéssel (+ alias-táblával) párosítja a hangfelvételeket, kiszűri a duplikátumokat, törli a fel nem használt `.ogg` fájlokat, és kiírja az új `catalog.json`-t + `tools/_work/match_report.txt` ellenőrző riportot.
 3. Fordítsd újra az alkalmazást Android Studióban vagy parancssorból (`.\gradlew.bat assembleRelease`).
 
 ---
 
 ## 7. Build és emulátor megjegyzések
 
-- **Ékezetes mappaút Windows alatt:** Ha a projekt elérési útja ékezetes karaktert tartalmaz (pl. `mappák`), az AGP 9 alapértelmezett útvonal-ellenőrzését a `gradle.properties`-ben szereplő `android.overridePathCheck=true` kapcsolja ki.
+- **Ékezetes mappaút Windows alatt:** Ha a projekt elérési útja ékezetes karaktert tartalmaz, az AGP 9 alapértelmezett útvonal-ellenőrzését a `gradle.properties`-ben szereplő `android.overridePathCheck=true` kapcsolja ki.
 - **Emulátor hangminőség (Windows):** Android Emulátoron a QEMU virtuális mikrofonja (`hw.audioInput=yes`) és a QuickBoot snapshot visszatöltése esetenként hangkeverő-késést és recsegést okozhat (különösen USB/vezeték nélküli fejhallgatóknál). Az AVD `config.ini` fájljában javasolt beállítások:
   ```ini
   hw.audioInput=no
@@ -201,6 +207,11 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.6.0` (`versionCode 7`)**
+  - **34 dunaújvárosi nótafelvétel hozzáadása** (`Dunaújváros` / `Dunaújvárosi verzió`, 2-menetes `-12 LUFS` EBU R128 normalizálással és 24 kbps mono Opus tömörítéssel), köztük két új tétel teljes szöveggel (*Bölcsész Himnusz (dunaújvárosi)*, *Tavaszi szél*) és első valódi hangfelvétel a *Gépész Himnusz (dunaújvárosi)*, *Szervező Himnusz*, *Műszaki Menedzser Himnusz* és *A mi várunk* nótákhoz (**257 nóta, 196 hangos nóta, 453 felvétel**).
+  - **Egységes refrén- és szólam-kiemelés:** mind a 239 `Ref.:` / `Ref.` / `Ref. ://` jelölés és minden szereplő/szólam egységesen normalizálva és kiemelve az alkalmazásban.
+  - **Szöveg- és kiegészítés-javítások:** fejezetbevezető prózák eltávolítása a fejezethatáros dalokból (*Főhajtás a túlvilágra*, *Egészségügyis Himnusz*, *Geodéta induló*, *Menzanóta*), *balekkeresztelő* párbeszéd visszarakása a dalszövegbe, *Firmaköszöntő* és *Firma köszöntő* szétválasztása, 25 összeolvadt lábjegyzetes szó javítása, 143 lábjegyzet olvasható **Szómagyarázat:** blokká alakítása, valamint a Kollegalitás HTML-ek szólamigazításának és sortöréseinek javítása.
+  - **Letisztult metaadatok:** lokális mappanevek és gép-útvonalak eltávolítása az alkalmazásból, a szkriptekből és a dokumentációból; a 8 kottából generált dallam egyszerű **Zongora** megjelölése.
 - **`v1.5.0` (`versionCode 6`)**
   - **MuseScore Studio 4-gyel generált zongoradallam mind a 8 korábban hang nélküli kottás nótához** (*Báli mulató*, *Bányász pohárköszöntő*, *Gépész Himnusz (dunaújvárosi)*, *Rotschild nóta*, *Szép a bányászélet*, *Szép városka Sopron*, *Szervező Himnusz*, *Üdv az erdésznek*): így már **mind a 106 kottás nóta meghallgatható** (192 hangos nóta, 419 felvétel, +0,95 MB összméret).
   - A MusicXML források (`tools/musicxml/*.musicxml`) és a renderelő szkriptek (`tools/generate_kotta_musicxml.py`, `tools/render_kotta_melodies.py`) bekerültek a repóba.

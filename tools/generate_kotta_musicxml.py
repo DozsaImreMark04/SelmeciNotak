@@ -4,6 +4,8 @@ a bescannelt kották alapján, MuseScore Studio 4-es dallamgeneráláshoz.
 Futtatás: python tools/generate_kotta_musicxml.py
 Kimenet:  tools/musicxml/*.musicxml
 """
+import argparse
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -13,7 +15,6 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "tools" / "musicxml"
-SRC_BANYASZ_XML = Path(r"C:\Users\dozsa\Desktop\mappák\Selmec\Nóták\Musicxml\Banyasz_poharkoszonto.musicxml")
 
 DIV = 24  # 1 negyed = 24 -> nyolcad=12, tizenhatod=6, triola nyolcad=8
 
@@ -417,15 +418,22 @@ def get_songs():
 
 
 def main():
+    parser = argparse.ArgumentParser(description="MusicXML partitúrák létrehozása a kottás nótákhoz")
+    parser.add_argument("--sources", default=os.environ.get("SELMEC_SOURCES_DIR", ""),
+                        help="Opcionális forrásmappa (ha külső MusicXML átvétele szükséges)")
+    args = parser.parse_args()
+
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     # 2. Bányász pohárköszöntő: a meglévő MusicXML átvétele tiszta zongora hangszereléssel
-    if SRC_BANYASZ_XML.exists():
-        xml = SRC_BANYASZ_XML.read_text(encoding="utf-8")
-        xml = xml.replace("<part-name>Ének</part-name>", "<part-name>Zongora</part-name>")
-        xml = xml.replace("<instrument-name>Voice</instrument-name>", "<instrument-name>Piano</instrument-name>")
-        xml = xml.replace("<midi-program>53</midi-program>", "<midi-program>1</midi-program>")
-        (OUT_DIR / "banyasz_poharkoszonto.musicxml").write_text(xml, encoding="utf-8")
-        print("OK: banyasz_poharkoszonto.musicxml (meglévő MusicXML -> Piano)")
+    if args.sources:
+        src_banyasz = Path(args.sources) / "Nóták" / "Musicxml" / "Banyasz_poharkoszonto.musicxml"
+        if src_banyasz.exists():
+            xml = src_banyasz.read_text(encoding="utf-8")
+            xml = xml.replace("<part-name>Ének</part-name>", "<part-name>Zongora</part-name>")
+            xml = xml.replace("<instrument-name>Voice</instrument-name>", "<instrument-name>Piano</instrument-name>")
+            xml = xml.replace("<midi-program>53</midi-program>", "<midi-program>1</midi-program>")
+            (OUT_DIR / "banyasz_poharkoszonto.musicxml").write_text(xml, encoding="utf-8")
+            print("OK: banyasz_poharkoszonto.musicxml (MusicXML -> Piano)")
 
     for key, xml in get_songs().items():
         # XML szintaxis ellenőrzése

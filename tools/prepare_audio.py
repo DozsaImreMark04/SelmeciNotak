@@ -1,9 +1,12 @@
-"""1. lépés: összegyűjti a gépen talált nóta-felvételeket, Opus (Ogg) formátumba
-konvertálja őket az Android app assets mappájába, és egy recordings.json
-listát készít róluk.
+"""1. lépés: összegyűjti a forrásmappában található nóta-felvételeket, Opus (Ogg)
+formátumba konvertálja őket az Android app assets mappájába, és egy
+recordings.json listát készít róluk.
 
-Futtatás:  python tools/prepare_audio.py   (újrafuttatható, a kész fájlokat kihagyja)
+Futtatás:
+  python tools/prepare_audio.py --sources <forrásmappa>
+  (vagy a SELMEC_SOURCES_DIR környezeti változóval; újrafuttatható, a kész fájlokat kihagyja)
 """
+import argparse
 import hashlib
 import json
 import os
@@ -22,8 +25,6 @@ ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tools" / "_work"
 RAW = WORK / "raw"
 ASSET_AUDIO = ROOT / "app" / "src" / "main" / "assets" / "audio"
-SELMEC = Path(r"C:\Users\dozsa\Desktop\mappák\Selmec")
-DOWNLOADS = Path(r"C:\Users\dozsa\Downloads")
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 BITRATE = "24k"
 CHANNELS = "1"
@@ -70,14 +71,14 @@ def clean_title(stem: str) -> str:
     return t.strip(" -")
 
 
-def collect():
-    """Visszaadja a (forrás_fájl, album, előadó, cím, eredeti_útvonal) listát."""
+def collect(sources_dir: Path):
+    """Visszaadja a (forrás_fájl, album, előadó, cím, azonosító_kulcs) listát."""
     items = []
     RAW.mkdir(parents=True, exist_ok=True)
     for zname, (album, artist) in ZIP_ALBUMS.items():
-        zpath = SELMEC / zname
+        zpath = sources_dir / zname
         if not zpath.exists():
-            print("HIÁNYZIK:", zpath)
+            print("HIÁNYZIK:", zname)
             continue
         with zipfile.ZipFile(zpath) as zf:
             for info in zf.infolist():
@@ -106,37 +107,37 @@ def collect():
                         out.write(src.read())
                 items.append((dest, sub_album, sub_artist, clean_title(stem), f"{zname}/{name}"))
 
-    for f in sorted((SELMEC / "notázás" / "Dudujka_volgyi_Rokak_notak" / "wma").glob("*.wma")):
-        items.append((f, "Nóták", "Dudujka-völgyi Rókák", clean_title(f.stem), str(f)))
-    notazas_root = SELMEC / "notázás"
+    dudujka_wma = sources_dir / "notázás" / "Dudujka_volgyi_Rokak_notak" / "wma"
+    if dudujka_wma.exists():
+        for f in sorted(dudujka_wma.glob("*.wma")):
+            rel = f.relative_to(sources_dir).as_posix()
+            items.append((f, "Nóták", "Dudujka-völgyi Rókák", clean_title(f.stem), rel))
+    notazas_root = sources_dir / "notázás"
     dudujka_dir = notazas_root / "Dudujka_volgyi_Rokak_notak"
-    for f in sorted(notazas_root.rglob("*")):
-        if not f.is_file() or f.suffix.lower() not in AUDIO_EXT:
-            continue
-        if dudujka_dir in f.parents:
-            continue
-        title, sep, artist = f.stem.partition(" -")
-        cleaned = clean_title(title)
-        cleaned = {
-            "T": "Tíz kicsi erdőmester",
-            "Tiz kicsi erdőmester": "Tíz kicsi erdőmester",
-            "Vivat": "Vivat Bacchus!",
-        }.get(cleaned, cleaned)
-        rel_parent = f.parent.relative_to(notazas_root)
-        folder_label = str(rel_parent) if str(rel_parent) != "." else "Notázás mappa"
-        if folder_label.lower() == "plusz noták":
-            folder_label = "Plusz nóták"
-        artist_name = artist.strip() if sep and artist.strip() else folder_label
-        album_name = "Egyéni felvétel" if sep and artist.strip() else "Feltöltött felvételek"
-        items.append((f, album_name, artist_name, cleaned, str(f)))
-    for f in sorted((SELMEC / "Nóták").glob("*")):
-        if f.is_file() and f.suffix.lower() in AUDIO_EXT:
-            items.append((f, "Nóták mappa", "Saját felvétel", clean_title(f.stem), str(f)))
-    # A Letöltések mappában talált, nótának tűnő felvételek
-    for f in sorted(DOWNLOADS.glob("*")):
-        if f.is_file() and f.suffix.lower() in AUDIO_EXT and re.search(
-                r"pálinká|korsómester", f.stem, re.I):
-            items.append((f, "Letöltések", "Ismeretlen", clean_title(f.stem), str(f)))
+    if notazas_root.exists():
+        for f in sorted(notazas_root.rglob("*")):
+            if not f.is_file() or f.suffix.lower() not in AUDIO_EXT:
+                continue
+            if dudujka_dir in f.parents:
+                continue
+            title, sep, artist = f.stem.partition(" -")
+            cleaned = clean_title(title)
+            cleaned = {
+                "T": "Tíz kicsi erdőmester",
+                "Tiz kicsi erdőmester": "Tíz kicsi erdőmester",
+                "Vivat": "Vivat Bacchus!",
+            }.get(cleaned, cleaned)
+            has_artist = bool(sep and artist.strip())
+            artist_name = artist.strip() if has_artist else "Közösségi gyűjtemény"
+            album_name = "Egyéni felvétel" if has_artist else "Selmeci diáknóták"
+            rel = f.relative_to(sources_dir).as_posix()
+            items.append((f, album_name, artist_name, cleaned, rel))
+    notak_dir = sources_dir / "Nóták"
+    if notak_dir.exists():
+        for f in sorted(notak_dir.glob("*")):
+            if f.is_file() and f.suffix.lower() in AUDIO_EXT:
+                rel = f.relative_to(sources_dir).as_posix()
+                items.append((f, "Selmeci diáknóták", "Közösségi gyűjtemény", clean_title(f.stem), rel))
     return items
 
 
@@ -236,22 +237,37 @@ def recompress_existing():
 
 
 def main():
-    if "--recompress-existing" in sys.argv[1:]:
+    parser = argparse.ArgumentParser(description="Nóta-felvételek Opus konverziója és normalizálása")
+    parser.add_argument("--sources", default=os.environ.get("SELMEC_SOURCES_DIR", ""),
+                        help="Forrásmappa elérési útja (vagy SELMEC_SOURCES_DIR környezeti változó)")
+    parser.add_argument("--force", action="store_true", help="Minden fájl újrakonvertálása")
+    parser.add_argument("--recompress-existing", action="store_true",
+                        help="Meglévő assets/audio/*.ogg fájlok újratömörítése")
+    args = parser.parse_args()
+
+    if args.recompress_existing:
         recompress_existing()
         return
-    force = "--force" in sys.argv[1:]
+    if not args.sources:
+        parser.error("Add meg a forrásmappát (--sources <mappa> vagy SELMEC_SOURCES_DIR)!")
+    sources_dir = Path(args.sources)
     ASSET_AUDIO.mkdir(parents=True, exist_ok=True)
-    items = collect()
-    mode = "újrakonvertálás 2-menetes loudnorm-mal" if force else "konvertálás"
+    items = collect(sources_dir)
+    mode = "újrakonvertálás 2-menetes loudnorm-mal" if args.force else "konvertálás"
     print(f"{len(items)} felvétel, {mode} mono {BITRATE} Opus-ra ({TARGET_I} LUFS)…")
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as ex:
-        results = [r for r in ex.map(lambda it: convert(it, force=force), items) if r]
+        results = [r for r in ex.map(lambda it: convert(it, force=args.force), items) if r]
+    # A MuseScore-ral generált kottadallamok és a dunaújvárosi importok megtartása
+    rec_path = WORK / "recordings.json"
+    if rec_path.exists():
+        prev = json.loads(rec_path.read_text(encoding="utf-8"))
+        preserved = [x for x in prev if str(x.get("origin", "")).startswith(("musescore4/", "yt_dunaujvaros/"))]
+        results.extend(preserved)
     keep = {r["file"].split("/")[1] for r in results}
     for f in ASSET_AUDIO.glob("*.ogg"):
         if f.name not in keep:
             f.unlink()
-    (WORK / "recordings.json").write_text(json.dumps(results, ensure_ascii=False, indent=1),
-                                          encoding="utf-8")
+    rec_path.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     total = sum(r["duration"] for r in results)
     size = sum((ASSET_AUDIO / r["file"].split("/")[1]).stat().st_size for r in results)
     print(f"Kész: {len(results)} felvétel, {total/3600:.1f} óra, {size/1e6:.0f} MB")

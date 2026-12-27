@@ -44,7 +44,6 @@ data class LyricsVersion(
             source.contains("Kollegalitás") && source.contains(" – ") ->
                 "Kollegalitás – " + source.substringAfter(" – ")
             source.contains("Kollegalitás") -> "Kollegalitás"
-            source.contains("MusicXML") -> "Saját kotta"
             else -> source
         }
 }
@@ -75,7 +74,7 @@ data class Recording(
             artist.contains("Sopron") -> "Sopron"
             artist.contains("Bursch") -> "Bursch"
             artist.contains("Szakestély") -> "Szakestély"
-            artist.contains("MuseScore") -> "Kottából (MuseScore)"
+            artist.contains("Közösségi") -> "Közösségi"
             artist == "Ismeretlen" && album.isNotBlank() -> album
             else -> artist
         }
@@ -91,7 +90,6 @@ val SECTION_ORDER = listOf(
     "További Bursch-nóták",
     "Egyéb nóták",
     "Kollegalitás daljegyzet",
-    "Nóták mappa",
     "Csak felvétel",
 )
 

@@ -82,8 +82,26 @@ import hu.selmec.notak.ui.components.SongPlayerDock
 
 private enum class DetailTab { LYRICS, SHEETS, VERSIONS }
 
-private val SPEAKER_REGEX = Regex(
-    "^((?:Szóló|Kar|Kórus|Ref\\.?|Refrén|Korsómester|Alvég|Felvég|Elnök|Praeses|Balek|Firma|Mind|Itatás|Mesélő|Vsz\\.?|Soproni verzió|Másik fordítás)\\s*:)(.*)$"
+private val REF_STANDALONE_REGEX = Regex(
+    "^((?:Refr?\\.?|Refrén):?)(\\s*://.*)?$",
+    RegexOption.IGNORE_CASE,
+)
+
+private val LEADING_LABEL_REGEX = Regex(
+    "^(?:(//:\\s*))?((?:Refr?\\.?|Refrén|Szóló|Kar(?:\\s*\\([^)]+\\))?|Kórus|Korsómester|Alvég|Felvég|Elnök|Praeses|Balekcsősz|Balek|balek|Keresztapa|Keresztanya|Firma|Mind|Ivás/Itatás|Itatás|Mesélő|Kérdező|Felelő|Búcsúztató|Búcsúztatott|Isten|Noé|Mester|Vsz\\.?|Próza|Bevezető szöveg|Soproni verzió|Másik fordítás|A nótázás befejezéséhez|A két utolsó sor dallamára ismétléskor)\\s*:)(.*)$"
+)
+
+private val INLINE_SPEAKER_REGEX = Regex(
+    "(?<=\\s)((?:Alvég|Felvég|Szóló|Kar|Ref\\.):)(?=\\s|$)"
+)
+
+private val TRAILING_REF_REGEX = Regex(
+    "^(.*\\s)(Refr?\\.?|Refrén)$",
+    RegexOption.IGNORE_CASE,
+)
+
+private val NOTE_LABEL_REGEX = Regex(
+    "^((?:Szöveg és dallam|Dallam és [Ss]zöveg|Szöveg|Dallam|Eredeti cím(?:, nyelv)?|Eredeti kezdősor|(?:\\d+\\.\\s*)?[Ff]ordít(?:ás|ó|otta(?: és átdolgozta)?)|Fordítás és átirat|Második fordítás|Harmadik fordítás|Megjegyzés|Gyűjtötte|Lejegyezte|Át[ií]rat|Alcím|Forrás|A szóló [^:]+|A kar [^:]+|Szómagyarázat|•\\s*[^:]+):)(.*)$"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -476,9 +494,13 @@ private fun LyricsTabContent(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
+                    val noteLabelColor = MaterialTheme.colorScheme.onSurface
+                    val styledNotes = remember(song.notes, noteLabelColor) {
+                        formatNotesAnnotated(song.notes, noteLabelColor)
+                    }
                     SelectionContainer {
                         Text(
-                            text = song.notes,
+                            text = styledNotes,
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 20.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -534,7 +556,7 @@ private fun VersionsTabContent(
         item {
             Text(
                 text = if (song.recordings.size > 1) {
-                    "${song.recordings.size} különböző felvétel található a gépedről:"
+                    "${song.recordings.size} elérhető felvétel:"
                 } else {
                     "Elérhető felvétel:"
                 },
@@ -606,16 +628,18 @@ private fun VersionsTabContent(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = rec.album,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (rec.album.isNotBlank()) {
+                            Text(
+                                text = rec.album,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (rec.title.lowercase() != song.title.lowercase()) {
                             Text(
-                                text = "Fájlcím: ${rec.title}",
+                                text = rec.title,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                                 maxLines = 1,
@@ -647,15 +671,76 @@ private fun VersionsTabContent(
 }
 
 private fun formatLyricsAnnotated(text: String, accentColor: Color) = buildAnnotatedString {
+    val labelStyle = SpanStyle(fontWeight = FontWeight.Bold, color = accentColor)
     val lines = text.lines()
     lines.forEachIndexed { i, line ->
         val trimmed = line.trimStart()
-        val match = SPEAKER_REGEX.matchEntire(trimmed)
-        if (match != null) {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = accentColor)) {
-                append(match.groupValues[1])
+        val standaloneRef = REF_STANDALONE_REGEX.matchEntire(trimmed)
+        if (standaloneRef != null) {
+            withStyle(labelStyle) {
+                append(standaloneRef.groupValues[1])
             }
-            append(match.groupValues[2])
+            if (standaloneRef.groupValues[2].isNotEmpty()) {
+                append(standaloneRef.groupValues[2])
+            }
+        } else {
+            var remaining = trimmed
+            // Egymás utáni szólam-/refrén-címkék kezelése (pl. "Ref.: Kar: ...", "//: Kar (itatás): ...")
+            while (true) {
+                val lead = LEADING_LABEL_REGEX.matchEntire(remaining) ?: break
+                if (lead.groupValues[1].isNotEmpty()) {
+                    append(lead.groupValues[1])
+                }
+                withStyle(labelStyle) {
+                    append(lead.groupValues[2])
+                }
+                val after = lead.groupValues[3]
+                val leadingWs = after.takeWhile { it == ' ' }
+                val restTrimmed = after.drop(leadingWs.length)
+                if (restTrimmed.isNotEmpty() && LEADING_LABEL_REGEX.matches(restTrimmed)) {
+                    append(leadingWs)
+                    remaining = restTrimmed
+                } else {
+                    remaining = after
+                    break
+                }
+            }
+            // Soron belüli második szólam (pl. "Alvég: Éliás! Felvég: Tóbiás!") és sor végi "Ref."
+            val trailRef = TRAILING_REF_REGEX.matchEntire(remaining)
+            val bodyPart = trailRef?.groupValues?.get(1) ?: remaining
+            var cursor = 0
+            for (m in INLINE_SPEAKER_REGEX.findAll(bodyPart)) {
+                if (m.range.first > cursor) {
+                    append(bodyPart.substring(cursor, m.range.first))
+                }
+                withStyle(labelStyle) {
+                    append(m.value)
+                }
+                cursor = m.range.last + 1
+            }
+            if (cursor < bodyPart.length) {
+                append(bodyPart.substring(cursor))
+            }
+            if (trailRef != null) {
+                withStyle(labelStyle) {
+                    append(trailRef.groupValues[2])
+                }
+            }
+        }
+        if (i < lines.lastIndex) append('\n')
+    }
+}
+
+private fun formatNotesAnnotated(text: String, labelColor: Color) = buildAnnotatedString {
+    val labelStyle = SpanStyle(fontWeight = FontWeight.SemiBold, color = labelColor)
+    val lines = text.lines()
+    lines.forEachIndexed { i, line ->
+        val m = NOTE_LABEL_REGEX.matchEntire(line)
+        if (m != null) {
+            withStyle(labelStyle) {
+                append(m.groupValues[1])
+            }
+            append(m.groupValues[2])
         } else {
             append(line)
         }

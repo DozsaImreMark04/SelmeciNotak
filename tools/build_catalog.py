@@ -1,16 +1,20 @@
 """2. lépés: felépíti az app katalógusát (assets/catalog.json + assets/kotta/*).
 
-Források:
-  * Selmec/Nóták 2023.pdf                       -> szöveg, megjegyzés, kategória
-  * notázás/Kollegalitas_Dunaujvaros_..._Daljegyzet -> kotta (GIF) + szöveg
-  * Selmec/Nóták/Kották/*.jpg                   -> kotta
-  * tools/_work/recordings.json (prepare_audio)   -> felvételek
-Futtatás:  python tools/build_catalog.py
+Források (a --sources mappából vagy a SELMEC_SOURCES_DIR környezeti változóból):
+  * Nóták 2023.pdf                             -> szöveg, megjegyzés, kategória
+  * Kollegalitás (Dunaújváros) kottás daljegyzet -> kotta + szöveg
+  * Kottagyűjtemény (*.jpg) és MusicXML        -> kotta + szöveg
+  * tools/_work/recordings.json                -> felvételek
+
+Futtatás:
+  python tools/build_catalog.py --sources <forrásmappa>
 """
+import argparse
 import difflib
 import hashlib
 import html
 import json
+import os
 import re
 import shutil
 import sys
@@ -28,13 +32,12 @@ ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "tools" / "_work"
 ASSETS = ROOT / "app" / "src" / "main" / "assets"
 KOTTA_OUT = ASSETS / "kotta"
-SELMEC = Path(r"C:\Users\dozsa\Desktop\mappák\Selmec")
-PDF2023 = SELMEC / "Nóták 2023.pdf"
-KOLL = SELMEC / "notázás" / "Kollegalitas_Dunaujvaros_Kottas_Daljegyzet"
-KOTTAK_JPG = SELMEC / "Nóták" / "Kották"
+MXML_DIR = ROOT / "tools" / "musicxml"
+EXTRA_SONGS_FILE = ROOT / "tools" / "extra_songs.json"
 
 SRC_PDF = "Nóták 2023 daloskönyv"
 SRC_KOLL = "Kollegalitás Asztaltársaság (Dunaújváros) daljegyzet"
+SRC_SHEET_COLLECTION = "Kottagyűjtemény"
 
 # Kézi összerendelések: (normalizált) felvétel/forrás cím -> dal címe
 ALIASES = {
@@ -170,126 +173,374 @@ def slugify(s: str) -> str:
 SECTIONS = {0: "Himnuszok", 12: "Szakestélyek dalai", 35: "Szaknóták",
             75: "További Bursch-nóták", 170: "Egyéb nóták"}
 
+NOTE_FIELD_RE = re.compile(
+    r"^(?:Szöveg|Dallam|Megjegyzés|Eredeti|Fordít|Második|Harmadik|Zene|Át[ií]rat|"
+    r"Forrás|Gyűjtötte|Alcím|Lejegyezte|A szóló|A kar|\d+\.\s*[Ff]ordítás|\d+\s*:)",
+    re.IGNORECASE,
+)
 
-def parse_pdf2023():
-    doc = pymupdf.open(PDF2023)
+
+def extract_line_and_footnotes(spans, main_size):
+    """Összerakja a dalszövegsort úgy, hogy a felső indexes lábjegyzet-számokat
+    eltávolítja szóösszeolvadás nélkül, és visszaadja a (sor, {szám: szó}) párt."""
+    parts = []
+    fn_words = {}
+    n = len(spans)
+    for idx, s in enumerate(spans):
+        txt = s["text"]
+        is_fn = s["size"] < main_size - 2 and txt.strip().isdigit()
+        if is_fn:
+            num = txt.strip()
+            # A lábjegyzethez tartozó szó / kifejezés kinyerése a megelőző spanokból
+            bi_parts = []
+            bold_parts = []
+            fallback = ""
+            for j in range(idx - 1, -1, -1):
+                ps = spans[j]
+                pt = ps["text"]
+                if "BoldItalic" in ps["font"]:
+                    bi_parts.insert(0, pt)
+                elif bi_parts:
+                    break
+                elif "Bold" in ps["font"] and pt.strip():
+                    bold_parts.insert(0, pt)
+                elif bold_parts:
+                    break
+                elif pt.strip():
+                    if not fallback:
+                        fallback = pt.strip()
+                    # Rövid rag vagy idézőjel a BoldItalic/Bold kifejezés végén
+                    if len(pt.strip()) <= 5 and j > 0 and ("BoldItalic" in spans[j - 1]["font"] or "Bold" in spans[j - 1]["font"]):
+                        continue
+                    break
+            word = "".join(bi_parts).strip() if bi_parts else ("".join(bold_parts).strip() if bold_parts else fallback)
+            # Ha a BoldItalic tőhöz közvetlenül rag kapcsolódott (pl. Valhallá + ba -> Valhallába), fűzzük hozzá
+            if bi_parts and idx > 0:
+                prev_raw = spans[idx - 1]["text"]
+                if "BoldItalic" not in spans[idx - 1]["font"] and re.match(r"^[a-záéíóöőúüű’']{1,5}$", prev_raw.strip()):
+                    word = word + prev_raw.strip()
+            word = word.strip(" ,.;:!?„”\"'()")
+            if not bi_parts and not bold_parts and " " in word:
+                word = word.split()[-1]
+            if word:
+                fn_words[num] = word
+
+            # Szóköz megőrzése, ha a lábjegyzet-szám szavak között állt
+            prev_ch = parts[-1][-1] if parts and parts[-1] else ""
+            next_txt = spans[idx + 1]["text"] if idx + 1 < n else ""
+            next_ch = next_txt[0] if next_txt else ""
+            had_space = txt.startswith(" ") or txt.endswith(" ")
+            needs_space = (
+                (had_space or (prev_ch.isalnum() and next_ch.isalnum()))
+                and prev_ch not in ("", " ", "(", "„", "“")
+                and next_ch not in ("", " ", ",", ".", ";", ":", "!", "?", "”", "’", "'", ")", "-")
+            )
+            if needs_space:
+                parts.append(" ")
+        else:
+            parts.append(txt)
+
+    line = "".join(parts)
+    line = re.sub(r" +([,.;!?]|:(?!//))", r"\1", line)
+    line = re.sub(r" {2,}", " ", line).strip()
+    return line, fn_words
+
+
+def parse_pdf2023(pdf_path: Path):
+    doc = pymupdf.open(pdf_path)
     songs = []
     cur = None
     section = None
     for pno, page in enumerate(doc):
         if pno in SECTIONS:
             section = SECTIONS[pno]
+            continue  # Fejezet-elválasztó oldal bevezető szöveggel – nem dalrész
+        if pno >= 237:
+            continue  # Üres "Jegyzetek" oldalak a könyv végén
+
         lines = []
+        has_chapter_banner = False
         for b in page.get_text("dict")["blocks"]:
             for l in b.get("lines", []):
                 spans = [s for s in l["spans"] if s["text"].strip()]
                 if not spans:
                     continue
                 main = max(spans, key=lambda s: len(s["text"].strip()))
-                # lábjegyzet-számok (felső index) eldobása a dalszövegből
-                text = "".join(s["text"] for s in l["spans"]
-                               if not (s["size"] < main["size"] - 2 and s["text"].strip().isdigit()))
-                lines.append((main["size"], main["font"], text.rstrip(), l["bbox"][1]))
-        for size, font, text, y in lines:
-            t = text.strip()
+                if main["size"] >= 30:
+                    has_chapter_banner = True
+                first_bold = "Bold" in spans[0]["font"]
+                lines.append((main["size"], main["font"], l["spans"], l["bbox"][1], first_bold))
+        if has_chapter_banner:
+            continue
+
+        for size, font, spans, y, first_bold in lines:
             if "OldEnglish" in font or size >= 14:
                 continue  # oldalszám, fejezetcím, "Jegyzetek"
             if size >= 11.5 and "Bold" in font:
-                cur = {"title": t, "section": section, "lyrics": [], "notes": [], "page": pno + 8}
+                t = "".join(s["text"] for s in spans).strip()
+                cur = {
+                    "title": t,
+                    "section": section,
+                    "lyrics": [],
+                    "notes": [],
+                    "fn_words": {},
+                    "page": pno + 8,
+                    "prev_lyric_pno": None,
+                    "prev_lyric_y": None,
+                    "prev_lyric_size": None,
+                }
                 songs.append(cur)
                 continue
             if cur is None:
                 continue
-            if size < 8.5:
-                cur["notes"].append(t)
+            # Minden jegyzet/lábjegyzet dőlt (Cambria-Italic / BoldItalic, <= 8pt);
+            # a balekkeresztelő prózai dialógusa 8pt álló Cambria -> a dalszöveg része!
+            if size < 8.5 and "Italic" in font:
+                t = "".join(s["text"] for s in spans).strip()
+                cur["notes"].append((t, first_bold))
             else:
-                if cur["notes"]:
-                    # megjegyzés után jövő szöveg: pl. "Másik fordítás:" blokk
-                    cur["lyrics"].append("")
-                    cur["notes"].append("")
+                t, fn_w = extract_line_and_footnotes(spans, size)
+                cur["fn_words"].update(fn_w)
+                if not t:
+                    continue
+                # Versszak-elválasztás megtartása a PDF sortávolsága alapján
+                if (
+                    cur["prev_lyric_pno"] == pno
+                    and cur["prev_lyric_y"] is not None
+                    and (y - cur["prev_lyric_y"]) > (cur["prev_lyric_size"] * 1.48)
+                ):
+                    if cur["lyrics"] and cur["lyrics"][-1] != "":
+                        cur["lyrics"].append("")
                 cur["lyrics"].append(t)
-        # oldal vége
+                cur["prev_lyric_pno"] = pno
+                cur["prev_lyric_y"] = y
+                cur["prev_lyric_size"] = size
+
     out = []
     for s in songs:
         lyr = "\n".join(s["lyrics"]).strip()
         lyr = re.sub(r"\n{3,}", "\n\n", lyr)
-        notes = join_notes(s["notes"])
+        notes = join_notes(s["notes"], s["fn_words"])
         out.append({"title": s["title"].rstrip(" ."), "section": s["section"],
                     "lyrics": lyr, "notes": notes, "page": s["page"]})
     return out
 
 
-def join_notes(lines):
-    """A 7 pt-os jegyzetsorokat bekezdésekké fűzi (Szöveg:, Dallam:, Megjegyzés: ...)."""
-    paras = []
-    for l in lines:
-        if not l:
+def join_notes(note_items, fn_words):
+    """A jegyzetsorokat bekezdésekké fűzi (Szöveg:, Dallam:, Megjegyzés: ...),
+    a számozott lábjegyzeteket pedig olvasható szómagyarázattá alakítja."""
+    meta_paras = []
+    fn_paras = []
+    in_fn = False
+    for text, first_bold in note_items:
+        if not text:
             continue
-        if re.match(r"^(Szöveg|Dallam|Megjegyzés|Eredeti|Fordítás|Második|Harmadik|Zene|Átirat|Forrás)", l) \
-                or not paras:
-            paras.append(l)
-        else:
-            if paras[-1].endswith("-"):
-                paras[-1] = paras[-1][:-1] + l
+        m_fn = re.match(r"^(\d+)\s*:\s*(.*)$", text)
+        if m_fn:
+            in_fn = True
+            num, body = m_fn.group(1), m_fn.group(2).strip()
+            word = fn_words.get(num, "")
+            if word and not body.lower().startswith(word.lower() + ":"):
+                label = f"• {word}: {body}"
             else:
-                paras[-1] += " " + l
-    return "\n".join(paras)
+                label = f"• {body}"
+            fn_paras.append(label)
+            continue
+        is_new_field = first_bold or bool(NOTE_FIELD_RE.match(text))
+        if in_fn and not is_new_field:
+            if fn_paras[-1].endswith("-"):
+                fn_paras[-1] = fn_paras[-1][:-1] + text
+            else:
+                fn_paras[-1] += " " + text
+            continue
+        in_fn = False
+        if is_new_field or not meta_paras:
+            meta_paras.append(text)
+        else:
+            if meta_paras[-1].endswith("-"):
+                meta_paras[-1] = meta_paras[-1][:-1] + text
+            else:
+                meta_paras[-1] += " " + text
+
+    parts = []
+    if meta_paras:
+        parts.append("\n".join(meta_paras))
+    if fn_paras:
+        parts.append("Szómagyarázat:\n" + "\n".join(fn_paras))
+    return "\n\n".join(parts)
+
+
+# ---------------------------------------------------------------- Ref. normalizálás
+def normalize_lyrics_refs(text: str) -> str:
+    """Egységesíti a refrénjelöléseket (Ref.: bevezető, Ref. ismétlés) és
+    szétválasztja a dalsorokhoz ragadt Ref. jelöléseket."""
+    raw_lines = text.splitlines()
+    out = []
+    seen_ref_body = False
+
+    for idx, raw_line in enumerate(raw_lines):
+        line = raw_line.strip()
+        if not line:
+            out.append("")
+            continue
+
+        # 1. 'Ref. ://' (pl. Mit kezdjek én…, Visszapillantás)
+        m_end_rep = re.match(r"^(?:Refr?|Refrén)\.?\s*(://.*)$", line, re.IGNORECASE)
+        if m_end_rep:
+            out.append(f"Ref. {m_end_rep.group(1)}")
+            continue
+
+        # 2. Sor eleji Ref/Refr/Ref.: + szöveg
+        m_intro = re.match(r"^(?:Refr?|Refrén)\.?\s*:\s*(.+)$", line, re.IGNORECASE)
+        if m_intro:
+            out.append(f"Ref.: {m_intro.group(1).strip()}")
+            seen_ref_body = True
+            continue
+
+        # 3. Önálló Ref. / Ref.: / Refr.: / Refr: sor
+        if re.match(r"^(?:Refr?|Refrén)\.?\s*:?$", line, re.IGNORECASE):
+            # Csak akkor maradjon 'Ref.:', ha még nem szerepelt refrén ÉS közvetlenül (üres sor nélkül) utána jön a refrén szövege
+            imm_next = raw_lines[idx + 1].strip() if idx + 1 < len(raw_lines) else ""
+            is_heading = (not seen_ref_body) and bool(imm_next) and line.endswith(":")
+            if is_heading:
+                out.append("Ref.:")
+                seen_ref_body = True
+            else:
+                out.append("Ref.")
+            continue
+
+        # 4. 'Ref. <következő versszak első sora>' (pl. A bányászoknál nincsen jobb)
+        m_glued = re.match(r"^Ref\.\s+(?!://)(.+)$", line)
+        if m_glued and seen_ref_body:
+            out.append("Ref.")
+            out.append("")
+            out.append(m_glued.group(1).strip())
+            continue
+
+        # 5. Sor végi ' Ref.' (pl. Dal Ádámról)
+        m_trail = re.match(r"^(.+?)\s+Ref\.$", line)
+        if m_trail:
+            out.append(m_trail.group(1).strip())
+            out.append("Ref.")
+            continue
+
+        out.append(line)
+
+    # Üres sor a refrénismétlés után, ha közvetlenül új versszak következik
+    spaced = []
+    for i, ln in enumerate(out):
+        spaced.append(ln)
+        if ln == "Ref." and i + 1 < len(out) and out[i + 1] != "":
+            spaced.append("")
+
+    res = "\n".join(spaced).strip()
+    return re.sub(r"\n{3,}", "\n\n", res)
 
 
 # ---------------------------------------------------------------- Kollegalitás
 def koll_text(cell_html: str):
-    cell_html = re.sub(r"(?i)<br\s*/?>", "\n", cell_html)
-    cell_html = re.sub(r"(?i)</p>\s*<p[^>]*>", "\n\n", cell_html)
-    t = html.unescape(re.sub(r"<[^>]+>", "", cell_html))
-    lines = [re.sub(r"\s+", " ", x).strip() for x in t.split("\n")]
-    return lines
+    """HTML cella szövegének tiszta sorbontása (a forrásfájl nyers sortörései nélkül)."""
+    s = re.sub(r"[\r\n\t]+", " ", cell_html)
+    s = re.sub(r"(?i)<br\s*/?>\s*</p>", "</p>", s)
+    s = re.sub(r"(?i)</p>\s*<p[^>]*>", "\n\n", s)
+    s = re.sub(r"(?i)<br\s*/?>", "\n", s)
+    s = re.sub(r"(?i)</?(?:p|div)[^>]*>", "", s)
+    t = html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ")
+    return [re.sub(r" +", " ", x).strip() for x in t.split("\n")]
 
 
-def parse_kollegalitas():
-    idx = (KOLL / "index.html").read_text(encoding="utf-8")
+def merge_koll_labels(labels, lines):
+    """Összefésüli a bal oldali szólam-oszlopot a jobb oldali dalszöveg-sorokkal.
+    Figyelembe veszi a hosszú prózai sorok vizuális sortörését a 474px-es HTML hasábban."""
+    out = list(lines)
+    # Vizuális sor-leképezés: melyik logikai sor hány vizuális sort foglal el a jobb oszlopban
+    has_wrapped_prose = any(len(l) > 72 for l in out)
+    visual_to_logical = []
+    for idx_l, l in enumerate(out):
+        visual_to_logical.append(idx_l)
+        if has_wrapped_prose and len(l) > 72:
+            extra_wraps = (len(l) - 1) // 65
+            for _ in range(extra_wraps):
+                visual_to_logical.append(idx_l)
+
+    used_indices = set()
+    for i, lab in enumerate(labels):
+        if not lab:
+            continue
+        mapped = visual_to_logical[i] if (has_wrapped_prose and i < len(visual_to_logical)) else i
+        target = None
+        if 0 <= mapped < len(out) and out[mapped] and mapped not in used_indices and not out[mapped].startswith("("):
+            target = mapped
+        else:
+            candidates = []
+            for delta in range(1, 8):
+                for cand in (mapped - delta, mapped + delta):
+                    if 0 <= cand < len(out) and out[cand] and cand not in used_indices and not out[cand].startswith("("):
+                        is_para_start = cand == 0 or not out[cand - 1]
+                        candidates.append((0 if is_para_start else 1, delta, cand))
+            if candidates:
+                candidates.sort()
+                target = candidates[0][2]
+        if target is not None:
+            out[target] = f"{lab} {out[target]}".strip()
+            used_indices.add(target)
+    return out
+
+
+def parse_kollegalitas(koll_dir: Path):
+    idx = (koll_dir / "index.html").read_text(encoding="utf-8")
     titles = {}
     for href, label in re.findall(r'href="nota/([^"]+)"[^>]*>(.*?)</a>', idx):
         titles[href] = html.unescape(re.sub(r"<[^>]+>", "", label)).strip().rstrip(".")
     out = []
-    for f in sorted((KOLL / "nota").glob("*.html")):
+    for f in sorted((koll_dir / "nota").glob("*.html")):
         raw = f.read_bytes()
         try:
             t = raw.decode("utf-8")
         except UnicodeDecodeError:
             t = raw.decode("cp1250", errors="replace")
-        imgs = [m for m in re.findall(r'(?i)<img[^>]+src="([^"]+)"', t)]
-        cells = re.findall(r"(?is)<td([^>]*)>(.*?)</td>", t)
-        blocks = []
-        related = re.findall(r'(?i)<a href="([^"]+\.html)"[^>]*>(.*?)</a>', t)
-        prev_labels = None
-        for attrs, body in cells:
-            if re.search(r"(?i)<img", body) or re.search(r"(?i)<a href", body):
-                continue
-            lines = koll_text(body)
-            nonempty = [l for l in lines if l]
-            if not nonempty:
-                continue
-            if all(len(l) <= 14 and l.endswith(":") for l in nonempty):
-                prev_labels = lines
-                continue
-            if prev_labels:
-                merged = []
-                for i, l in enumerate(lines):
-                    lab = prev_labels[i] if i < len(prev_labels) else ""
-                    merged.append(f"{lab} {l}".strip() if lab and l else l)
-                lines = merged
-                prev_labels = None
-            txt = "\n".join(lines).strip()
-            txt = re.sub(r"\n{3,}", "\n\n", txt)
-            if txt:
-                blocks.append(txt)
         title = titles.get(f.name) or titles.get(f.name.replace("%20", " "))
         if not title:
             m = re.search(r"(?is)<title>(.*?)</title>", t)
             title = html.unescape(m.group(1)).strip() if m else f.stem.replace("_", " ")
+
+        imgs = [m for m in re.findall(r'(?i)<img[^>]+src="([^"]+)"', t)]
+        related = re.findall(r'(?i)<a href="([^"]+\.html)"[^>]*>(.*?)</a>', t)
+        blocks = []
+
+        # Soronként (<tr>) dolgozzuk fel, így a kép melletti feliratok ("Egy másik változat:") nem keverednek a szövegbe
+        rows = re.findall(r"(?is)<tr[^>]*>(.*?)</tr>", t)
+        for row in rows:
+            if re.search(r"(?i)<img", row):
+                continue
+            cells = re.findall(r"(?is)<td([^>]*)>(.*?)</td>", row)
+            prev_labels = None
+            for attrs, body in cells:
+                lines = koll_text(body)
+                nonempty = [l for l in lines if l]
+                if not nonempty:
+                    continue
+                plain = " ".join(nonempty)
+                # Kereszthivatkozó lábléc ("Másik fordítása: ...") kihagyása
+                if re.search(r"(?i)másik fordítás", plain) and len(plain) < 160:
+                    continue
+                # Az oldal tetején ismételt puszta dalcím kihagyása
+                if len(nonempty) == 1 and norm(nonempty[0]) == norm(title):
+                    continue
+                if all(len(l) <= 14 and l.endswith(":") for l in nonempty):
+                    prev_labels = lines
+                    continue
+                if prev_labels:
+                    lines = merge_koll_labels(prev_labels, lines)
+                    prev_labels = None
+                txt = "\n".join(lines).strip()
+                txt = re.sub(r"\n{3,}", "\n\n", txt)
+                if txt:
+                    blocks.append(txt)
+
         gif_paths = []
         for src in imgs:
-            p = (KOLL / "nota" / src.replace("%20", " ")).resolve()
+            p = (koll_dir / "nota" / src.replace("%20", " ")).resolve()
             if p.exists():
                 gif_paths.append(p)
         out.append({"title": title, "lyrics": "\n\n".join(blocks), "sheets": gif_paths,
@@ -303,7 +554,7 @@ VARIANT_HEADER_RE = re.compile(
 )
 
 KOLL_VARIANT_HEADER_RE = re.compile(
-    r"^\(\s*(Másik szöveg|Másik szövegváltozat)\s*\)$",
+    r"^\(\s*(Másik szöveg|Másik szövegváltozat)\s*:?\s*\)$",
     re.IGNORECASE,
 )
 
@@ -358,8 +609,9 @@ def split_lyric_variants(text: str, base_source: str, is_koll: bool = False):
     main_text = "\n".join(main_lines).strip()
     if main_text:
         main_label = f"{base_source} – 1. változat" if has_numbered else base_source
-        out.append({"source": main_label, "text": main_text})
-    out.extend(variants)
+        out.append({"source": main_label, "text": normalize_lyrics_refs(main_text)})
+    for v in variants:
+        out.append({"source": v["source"], "text": normalize_lyrics_refs(v["text"])})
     return out
 
 
@@ -391,16 +643,19 @@ class Catalog:
                 self.by_key[k].append(song)
 
     def compatible(self, query, cand_title):
-        """"Gépész Himnusz (miskolci)" != "Gépész Himnusz (dunaújvárosi)"."""
-        qp = re.findall(r"\((.*?)\)", query)
-        cp = re.findall(r"\((.*?)\)", cand_title)
+        """"Gépész Himnusz (miskolci)" != "Gépész Himnusz (dunaújvárosi)" és
+        "Bölcsész Himnusz" != "Bölcsész Himnusz (dunaújvárosi)"."""
+        city_tags = ("dunaujvaros", "miskolc", "sopron", "selmec")
+        qp = [norm(x) for x in re.findall(r"\((.*?)\)", query)]
+        cp = [norm(x) for x in re.findall(r"\((.*?)\)", cand_title)]
         if qp and cp:
-            a, b = norm(qp[-1]), norm(cp[-1])
+            a, b = qp[-1], cp[-1]
             return a == b or a.startswith(b) or b.startswith(a)
+        if qp and any(qp[-1].startswith(c) for c in city_tags) and not cp:
+            return False
         return True
 
     def find(self, title, fuzzy=True, first_lines=False, use_alias=True):
-        cands = []
         variants = [title]
         m = re.match(r"^(.*?)\((.*?)\)\s*$", title)
         if m:
@@ -411,6 +666,12 @@ class Catalog:
                 r = self.find(a, fuzzy=False, use_alias=False)
                 if r:
                     return r
+        # 1. Pontos teljes normalizált egyezés előnyben (pl. "Bölcsész Himnusz (dunaújvárosi)")
+        exact_k = norm(title)
+        if exact_k in self.by_key:
+            ok = [s for s in self.by_key[exact_k] if norm(s["title"]) == exact_k]
+            if ok:
+                return ok
         for v in variants:
             for k in self.keys_for(v):
                 if k in self.by_key:
@@ -471,7 +732,9 @@ def extract_musicxml_lyrics(path: Path) -> str:
     for num in sorted(verses, key=lambda x: int(x) if x.isdigit() else 99):
         text = " ".join(verses[num])
         text = re.sub(r"\s+([,.;:!?])", r"\1", text)
-        text = re.sub(r"([.!?])\s+", r"\1\n", text)
+        # Verssorok tördelése pontosvesszőnél, mondatvégnél és verssor-kezdő nagybetűs vesszőnél (idézeten kívül)
+        text = re.sub(r"([.;!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ„\"])", r"\1\n", text)
+        text = re.sub(r"(?<=[^\"„]{10}),\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ])", ",\n", text)
         lines.append(text.strip())
     return "\n\n".join(lines)
 
@@ -486,12 +749,27 @@ def save_kotta_webp(src: Path, dst: Path):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Selmeci Nóták katalógus felépítése")
+    parser.add_argument("--sources", default=os.environ.get("SELMEC_SOURCES_DIR", ""),
+                        help="Forrásmappa elérési útja (vagy SELMEC_SOURCES_DIR környezeti változó)")
+    args = parser.parse_args()
+    if not args.sources:
+        parser.error("Add meg a forrásmappát (--sources <mappa> vagy SELMEC_SOURCES_DIR)!")
+
+    sources_dir = Path(args.sources)
+    pdf2023 = sources_dir / "Nóták 2023.pdf"
+    koll_dir = sources_dir / "notázás" / "Kollegalitas_Dunaujvaros_Kottas_Daljegyzet"
+    kottak_jpg = sources_dir / "Nóták" / "Kották"
+
     cat = Catalog()
 
-    pdf_songs = parse_pdf2023()
+    pdf_songs = parse_pdf2023(pdf2023)
     print("PDF dalok:", len(pdf_songs))
     for p in pdf_songs:
-        existing = cat.find(p["title"], fuzzy=False)
+        # Két PDF-dal csak kifejezett ALIAS esetén olvadjon egybe (pl. Harz-hegységi szózat -> Zöldüljön a fenyőnk),
+        # nehogy két eltérő dal (pl. Firmaköszöntő vs. Firma köszöntő) tévesen összevonódjon!
+        alias_target = ALIASES.get(norm(p["title"])) or ALIASES.get(base_norm(p["title"]))
+        existing = cat.find(alias_target, fuzzy=False, use_alias=False) if alias_target else []
         if existing:
             s = existing[0]
             if norm(p["title"]) != norm(s["title"]) and p["title"] not in s["altTitles"]:
@@ -505,10 +783,25 @@ def main():
                      "pdfPage": p["page"]})
         s["lyricsVersions"].extend(split_lyric_variants(p["lyrics"], SRC_PDF))
 
+    # Kiegészítő nóták (pl. Dunaújvárosi Bölcsész Himnusz, Tavaszi szél)
+    if EXTRA_SONGS_FILE.exists():
+        extra_defs = json.loads(EXTRA_SONGS_FILE.read_text(encoding="utf-8"))
+        for ex in extra_defs:
+            s = cat.add({
+                "title": ex["title"],
+                "section": ex.get("section", "Egyéb nóták"),
+                "notes": ex.get("notes", ""),
+            })
+            for lv in ex.get("lyrics", []):
+                s["lyricsVersions"].append({
+                    "source": lv["source"],
+                    "text": normalize_lyrics_refs(lv["text"]),
+                })
+
     shutil.rmtree(KOTTA_OUT, ignore_errors=True)
     KOTTA_OUT.mkdir(parents=True)
 
-    koll = parse_kollegalitas()
+    koll = parse_kollegalitas(koll_dir)
     print("Kollegalitás dalok:", len(koll))
     koll_by_file = {}
     kotta_jobs = []
@@ -546,18 +839,20 @@ def main():
             kotta_jobs.append((g, KOTTA_OUT / name))
             s["sheets"].append({"file": f"kotta/{name}", "source": SRC_KOLL, "_hash": ghash})
 
-    for j in sorted(KOTTAK_JPG.glob("*.jpg")):
+    for j in sorted(kottak_jpg.glob("*.jpg")):
         jt = {"Bányász pohár": "Bányász pohárköszöntő"}.get(j.stem, j.stem)
         found = cat.find(j.stem)
-        s = found[0] if found else cat.add({"title": jt, "section": "Nóták mappa"})
+        s = found[0] if found else cat.add({"title": jt, "section": "Szaknóták"})
         name = f"notak_{slugify(j.stem)}.webp"
         kotta_jobs.append((j, KOTTA_OUT / name))
-        s["sheets"].insert(0, {"file": f"kotta/{name}", "source": "Nóták mappa (saját kotta)"})
+        s["sheets"].insert(0, {"file": f"kotta/{name}", "source": SRC_SHEET_COLLECTION})
         if j.stem == "Bányász pohár" and not s["lyricsVersions"]:
-            mxml = SELMEC / "Nóták" / "Musicxml" / "Banyasz_poharkoszonto.musicxml"
+            mxml = MXML_DIR / "banyasz_poharkoszonto.musicxml"
+            if not mxml.exists():
+                mxml = sources_dir / "Nóták" / "Musicxml" / "Banyasz_poharkoszonto.musicxml"
             if mxml.exists():
                 s["lyricsVersions"].append({
-                    "source": "Nóták mappa (MusicXML)",
+                    "source": SRC_SHEET_COLLECTION,
                     "text": extract_musicxml_lyrics(mxml),
                 })
 
@@ -593,8 +888,8 @@ def main():
 
     # valódi duplikátumok kiszűrése (azonos forrásfájl / csak ID3 tag-ben eltérő másolat)
     def rec_priority(r):
-        # előnyben a konkrétabb album/előadó (pl. Dudujka > Letöltések, Bursch > Selmeci dalok)
-        bad = 1 if r["album"] in ("Letöltések", "Selmeci dalok") else 0
+        # előnyben a konkrétabb album/előadó
+        bad = 1 if r["album"] == "Selmeci dalok" else 0
         return (bad, r["artist"], r["album"], r["title"])
 
     for s in cat.songs:
@@ -607,7 +902,18 @@ def main():
             )
             if is_dup:
                 continue
-            uniq.append(r)
+            uniq.append(dict(r))
+        # Ha egy dalhoz több azonos nevű közösségi felvétel van (pl. rövid és teljes változat),
+        # különböztessük meg őket a hosszuk/változatuk szerint
+        same_key = {}
+        for u in uniq:
+            k = (u["artist"], u["album"], u["title"].lower())
+            same_key.setdefault(k, []).append(u)
+        for group in same_key.values():
+            if len(group) > 1:
+                group.sort(key=lambda x: x["duration"])
+                for idx_g, u in enumerate(group, 1):
+                    u["title"] = f"{u['title']} ({idx_g}. változat)"
         s["recordings"] = uniq
 
     # fel nem használt audio fájlok törlése az assets-ből, hogy ne hizlalja az APK-t
