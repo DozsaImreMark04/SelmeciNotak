@@ -3,12 +3,20 @@ package hu.selmec.notak.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import hu.selmec.notak.BuildConfig
+import hu.selmec.notak.data.AppUpdater
 import hu.selmec.notak.data.CatalogRepository
+import hu.selmec.notak.data.CheckReleaseResult
+import hu.selmec.notak.data.InstallLaunchResult
+import hu.selmec.notak.data.ReleaseInfo
 import hu.selmec.notak.data.SECTION_ORDER
 import hu.selmec.notak.data.Song
 import hu.selmec.notak.data.normalizeForSearch
 import hu.selmec.notak.player.AudioPlayerController
 import hu.selmec.notak.player.PlaybackUiState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 
 enum class SortMode(val label: String) {
     ALPHABETICAL("ABC sorrend"),
@@ -44,13 +53,35 @@ data class SongListUiState(
     val favorites: Set<String> = emptySet(),
 )
 
+data class UpdateUiState(
+    val currentVersion: String = BuildConfig.VERSION_NAME,
+    val availableRelease: ReleaseInfo? = null,
+    val isBannerDismissed: Boolean = false,
+    val showDialog: Boolean = false,
+    val isChecking: Boolean = false,
+    val statusMessage: String? = null,
+    val isDownloading: Boolean = false,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val downloadedApkPath: String? = null,
+    val needsInstallPermission: Boolean = false,
+    val errorMessage: String? = null,
+) {
+    val hasUpdate: Boolean get() = availableRelease != null
+    val showBanner: Boolean get() = availableRelease != null && !isBannerDismissed
+}
+
 const val CATEGORY_ALL = "Összes"
 const val CATEGORY_FAVORITES = "Kedvencek"
+private const val AUTO_UPDATE_INTERVAL_MS = 6L * 60L * 60L * 1000L // 6 óra
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = CatalogRepository(application)
+    private val updater = AppUpdater(application)
     val playerController = AudioPlayerController(application, viewModelScope)
+
+    private var downloadJob: Job? = null
 
     private val allSongs = MutableStateFlow<List<Song>>(emptyList())
     private val isLoading = MutableStateFlow(true)
@@ -65,6 +96,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _keepScreenOn = MutableStateFlow(repository.getKeepScreenOn())
     val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
+
+    private val _updateState = MutableStateFlow(UpdateUiState())
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
 
     val playbackState: StateFlow<PlaybackUiState> = playerController.state
 
@@ -138,6 +172,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val loaded = repository.loadCatalog()
             allSongs.value = loaded
             isLoading.value = false
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            updater.cleanupOldApks()
+            val now = System.currentTimeMillis()
+            val last = repository.getLastUpdateCheckMs()
+            if (now - last >= AUTO_UPDATE_INTERVAL_MS) {
+                checkForUpdatesInternal(manual = false)
+            }
         }
     }
 
@@ -217,8 +259,183 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         playerController.playSongVersion(song, recordingIndex)
     }
 
+    fun onTopBarUpdateClick() {
+        val cur = _updateState.value
+        if (cur.availableRelease != null || cur.isDownloading) {
+            _updateState.update { it.copy(showDialog = true, errorMessage = null) }
+        } else {
+            checkForUpdates(manual = true)
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean = true) {
+        viewModelScope.launch {
+            checkForUpdatesInternal(manual = manual)
+        }
+    }
+
+    private suspend fun checkForUpdatesInternal(manual: Boolean) {
+        if (_updateState.value.isChecking || _updateState.value.isDownloading) return
+        _updateState.update {
+            it.copy(
+                isChecking = true,
+                showDialog = if (manual) true else it.showDialog,
+                statusMessage = null,
+                errorMessage = null,
+            )
+        }
+        val result = updater.checkLatestRelease()
+        val now = System.currentTimeMillis()
+        when (result) {
+            is CheckReleaseResult.UpdateAvailable -> {
+                repository.saveLastUpdateCheckMs(now)
+                val rel = result.release
+                val cached = updater.cachedApkFile(rel.version)
+                val hasCached = cached.exists() && rel.apkSizeBytes > 0L && cached.length() == rel.apkSizeBytes
+                val dismissed = !manual && repository.getDismissedUpdateVersion() == rel.version
+                _updateState.update {
+                    it.copy(
+                        isChecking = false,
+                        availableRelease = rel,
+                        isBannerDismissed = dismissed,
+                        downloadedApkPath = if (hasCached) cached.absolutePath else null,
+                        needsInstallPermission = false,
+                        errorMessage = null,
+                    )
+                }
+            }
+            CheckReleaseResult.UpToDate -> {
+                repository.saveLastUpdateCheckMs(now)
+                _updateState.update {
+                    it.copy(
+                        isChecking = false,
+                        availableRelease = null,
+                        statusMessage = if (manual) "A legfrissebb verziót használod (v${it.currentVersion})." else null,
+                        errorMessage = null,
+                    )
+                }
+            }
+            is CheckReleaseResult.Error -> {
+                _updateState.update {
+                    it.copy(
+                        isChecking = false,
+                        errorMessage = if (manual) result.message else null,
+                    )
+                }
+            }
+        }
+    }
+
+    fun openUpdateDialog() {
+        _updateState.update { it.copy(showDialog = true, errorMessage = null) }
+    }
+
+    fun closeUpdateDialog() {
+        _updateState.update { it.copy(showDialog = false, errorMessage = null) }
+    }
+
+    fun dismissUpdateBanner() {
+        val ver = _updateState.value.availableRelease?.version
+        if (ver != null) {
+            repository.saveDismissedUpdateVersion(ver)
+        }
+        _updateState.update { it.copy(isBannerDismissed = true) }
+    }
+
+    fun startUpdateDownloadAndInstall() {
+        val release = _updateState.value.availableRelease ?: return
+        if (_updateState.value.isDownloading) return
+
+        downloadJob?.cancel()
+        downloadJob = viewModelScope.launch {
+            _updateState.update {
+                it.copy(
+                    isDownloading = true,
+                    downloadedBytes = 0L,
+                    totalBytes = release.apkSizeBytes,
+                    needsInstallPermission = false,
+                    errorMessage = null,
+                )
+            }
+            try {
+                val apkFile = updater.downloadApk(release) { done, total ->
+                    _updateState.update {
+                        it.copy(downloadedBytes = done, totalBytes = total)
+                    }
+                }
+                _updateState.update {
+                    it.copy(
+                        isDownloading = false,
+                        downloadedApkPath = apkFile.absolutePath,
+                    )
+                }
+                launchInstallerFor(apkFile)
+            } catch (ce: CancellationException) {
+                _updateState.update {
+                    it.copy(isDownloading = false, downloadedBytes = 0L)
+                }
+            } catch (e: Exception) {
+                _updateState.update {
+                    it.copy(
+                        isDownloading = false,
+                        errorMessage = "Letöltési hiba: ${e.message ?: "ellenőrizd az internetkapcsolatot."}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        _updateState.update { it.copy(isDownloading = false, downloadedBytes = 0L) }
+    }
+
+    fun openInstallPermissionSettings() {
+        updater.openInstallPermissionSettings()
+    }
+
+    fun launchDownloadedApkInstaller() {
+        val path = _updateState.value.downloadedApkPath ?: return
+        launchInstallerFor(File(path))
+    }
+
+    fun onAppResumed() {
+        val cur = _updateState.value
+        if (cur.needsInstallPermission && cur.downloadedApkPath != null && updater.canInstallPackages()) {
+            launchInstallerFor(File(cur.downloadedApkPath))
+        }
+    }
+
+    fun openReleaseInBrowser() {
+        val url = _updateState.value.availableRelease?.htmlUrl
+            ?: "https://github.com/DozsaImreMark04/SelmeciNotak/releases/latest"
+        updater.openInBrowser(url)
+    }
+
+    private fun launchInstallerFor(apkFile: File) {
+        when (updater.launchApkInstaller(apkFile)) {
+            InstallLaunchResult.LAUNCHED -> {
+                _updateState.update { it.copy(needsInstallPermission = false, errorMessage = null) }
+            }
+            InstallLaunchResult.NEEDS_PERMISSION -> {
+                _updateState.update { it.copy(needsInstallPermission = true, showDialog = true) }
+            }
+            InstallLaunchResult.MISSING_FILE -> {
+                _updateState.update {
+                    it.copy(
+                        downloadedApkPath = null,
+                        needsInstallPermission = false,
+                        errorMessage = "A letöltött telepítőfájl nem található, próbáld újra letölteni.",
+                    )
+                }
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
+        downloadJob?.cancel()
         playerController.release()
     }
 }

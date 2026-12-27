@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,13 +64,16 @@ import hu.selmec.notak.data.normalizeForSearch
 import hu.selmec.notak.player.PlaybackUiState
 import hu.selmec.notak.ui.CATEGORY_FAVORITES
 import hu.selmec.notak.ui.SongListUiState
+import hu.selmec.notak.ui.UpdateUiState
 import hu.selmec.notak.ui.components.MiniPlayerBar
+import hu.selmec.notak.ui.components.UpdateAvailableBanner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongListScreen(
     uiState: SongListUiState,
     playback: PlaybackUiState,
+    updateState: UpdateUiState,
     isDarkTheme: Boolean,
     onQueryChange: (String) -> Unit,
     onSelectCategory: (String) -> Unit,
@@ -78,6 +82,8 @@ fun SongListScreen(
     onToggleMultiVersionFilter: () -> Unit,
     onCycleSort: () -> Unit,
     onToggleDarkTheme: () -> Unit,
+    onCheckOrOpenUpdate: () -> Unit,
+    onDismissUpdateBanner: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onOpenSong: (String) -> Unit,
     onQuickPlaySong: (Song) -> Unit,
@@ -131,6 +137,21 @@ fun SongListScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                    }
+                    IconButton(onClick = onCheckOrOpenUpdate) {
+                        Icon(
+                            imageVector = Icons.Filled.SystemUpdate,
+                            contentDescription = if (updateState.hasUpdate) {
+                                "Új verzió elérhető"
+                            } else {
+                                "Frissítés keresése"
+                            },
+                            tint = if (updateState.hasUpdate) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
                     }
                     IconButton(onClick = onToggleDarkTheme) {
                         Icon(
@@ -194,6 +215,12 @@ fun SongListScreen(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 ),
+            )
+
+            UpdateAvailableBanner(
+                state = updateState,
+                onOpenDialog = onCheckOrOpenUpdate,
+                onDismiss = onDismissUpdateBanner,
             )
 
             // Kategóriák

@@ -45,10 +45,24 @@ class CatalogRepository(private val context: Context) {
         prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, keepOn).apply()
     }
 
+    fun getLastUpdateCheckMs(): Long = prefs.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L)
+
+    fun saveLastUpdateCheckMs(tsMs: Long) {
+        prefs.edit().putLong(KEY_LAST_UPDATE_CHECK_MS, tsMs).apply()
+    }
+
+    fun getDismissedUpdateVersion(): String? = prefs.getString(KEY_DISMISSED_UPDATE_VERSION, null)
+
+    fun saveDismissedUpdateVersion(version: String) {
+        prefs.edit().putString(KEY_DISMISSED_UPDATE_VERSION, version).apply()
+    }
+
     companion object {
         private const val KEY_FAVORITES = "favorites"
         private const val KEY_DARK_THEME = "dark_theme"
         private const val KEY_FONT_SIZE = "lyrics_font_size"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
+        private const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
     }
 }

@@ -13,6 +13,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -20,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import hu.selmec.notak.ui.MainViewModel
+import hu.selmec.notak.ui.components.AppUpdateDialog
 import hu.selmec.notak.ui.screens.SongDetailScreen
 import hu.selmec.notak.ui.screens.SongListScreen
 import hu.selmec.notak.ui.theme.SelmeciNotakTheme
@@ -42,12 +45,38 @@ private fun SelmeciNotakApp(vm: MainViewModel = viewModel()) {
 
     val listState by vm.listUiState.collectAsState()
     val playback by vm.playbackState.collectAsState()
+    val updateState by vm.updateState.collectAsState()
     val lyricsFontSize by vm.lyricsFontSize.collectAsState()
     val keepScreenOn by vm.keepScreenOn.collectAsState()
+
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val activity = view.context as? ComponentActivity
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.onAppResumed()
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose {
+            activity?.lifecycle?.removeObserver(observer)
+        }
+    }
 
     SelmeciNotakTheme(darkThemeOverride = darkPref) {
         SystemBarsAppearanceEffect(isDark = isDark)
         val navController = rememberNavController()
+
+        AppUpdateDialog(
+            state = updateState,
+            onDismiss = vm::closeUpdateDialog,
+            onRetryCheck = { vm.checkForUpdates(manual = true) },
+            onStartDownload = vm::startUpdateDownloadAndInstall,
+            onCancelDownload = vm::cancelUpdateDownload,
+            onOpenPermissionSettings = vm::openInstallPermissionSettings,
+            onLaunchInstaller = vm::launchDownloadedApkInstaller,
+            onOpenInBrowser = vm::openReleaseInBrowser,
+        )
 
         NavHost(
             navController = navController,
@@ -57,6 +86,7 @@ private fun SelmeciNotakApp(vm: MainViewModel = viewModel()) {
                 SongListScreen(
                     uiState = listState,
                     playback = playback,
+                    updateState = updateState,
                     isDarkTheme = isDark,
                     onQueryChange = vm::setQuery,
                     onSelectCategory = vm::selectCategory,
@@ -65,6 +95,8 @@ private fun SelmeciNotakApp(vm: MainViewModel = viewModel()) {
                     onToggleMultiVersionFilter = vm::toggleOnlyMultiVersion,
                     onCycleSort = vm::cycleSortMode,
                     onToggleDarkTheme = { vm.toggleDarkTheme(isDark) },
+                    onCheckOrOpenUpdate = vm::onTopBarUpdateClick,
+                    onDismissUpdateBanner = vm::dismissUpdateBanner,
                     onToggleFavorite = vm::toggleFavorite,
                     onOpenSong = { songId ->
                         navController.navigate("detail/$songId")

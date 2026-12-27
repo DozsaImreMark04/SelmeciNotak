@@ -85,14 +85,16 @@ SelmeciNotak/
             ├── MainActivity.kt            # Belépési pont, NavHost, KeepScreenOn, SystemBars
             ├── data/
             │   ├── SongModels.kt          # Katalógus adatmodellek, keresés-normalizálás
-            │   └── CatalogRepository.kt   # JSON betöltés + SharedPreferences mentés
+            │   ├── CatalogRepository.kt   # JSON betöltés + SharedPreferences mentés
+            │   └── AppUpdater.kt          # GitHub Release frissítés-ellenőrző és APK letöltő
             ├── player/
             │   └── AudioPlayerController.kt # Media3 ExoPlayer vezérlés + StateFlow
             └── ui/
-                ├── MainViewModel.kt       # Szűrés, rendezés, kedvencek, beállítások
+                ├── MainViewModel.kt       # Szűrés, rendezés, kedvencek, frissítés, beállítások
                 ├── theme/Theme.kt         # Daloskönyv (világos) & Bányalámpa (sötét) téma
                 ├── components/
-                │   └── PlayerComponents.kt # MiniPlayerBar, SongPlayerDock, kottanézegető
+                │   ├── PlayerComponents.kt # MiniPlayerBar, SongPlayerDock, kottanézegető
+                │   └── UpdateComponents.kt # Frissítési sáv és letöltő/telepítő ablak
                 └── screens/
                     ├── SongListScreen.kt  # Főlista, kereső, kategória- és tartalomszűrők
                     └── SongDetailScreen.kt # Szöveg, Kotta és Verziók fülek
@@ -124,6 +126,10 @@ Az alkalmazás **egy-Activity-s Jetpack Compose + MVVM** felépítést követ:
    - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Kotta`, `Verziók`). Ha egy nótához több szövegváltozat vagy forrás tartozik (pl. *Dal az Elnökhöz* 1–3. változata, *Nóták 2023* és *Kollegalitás* változatok), a `Szöveg` fül tetején a **Szövegváltozatok** választóval közvetlenül váltható az összes verzió.
    - A kottaképek (`GIF`/`JPG`) aszinkron módon (`Dispatchers.IO`) töltődnek be `BitmapFactory`-val, és egy dedikált teljes képernyős dialógusban (`FullscreenSheetDialog`) 100%–450% között szabadon nagyíthatók és mozgathatók.
    - A `KeepScreenOnEffect` a részletoldalon aktívan tartja a kijelzőt (`FLAG_KEEP_SCREEN_ON`), amíg a felhasználó ki nem kapcsolja a felső sávban.
+
+5. **Beépített alkalmazás-frissítés (`data/AppUpdater.kt`, `ui/components/UpdateComponents.kt`)**:
+   - Internetkapcsolat esetén 6 óránként csendben (és a felső sáv frissítés ikonjával manuálisan is) lekérdezi a GitHub `releases/latest` végpontot; offline módban hibaüzenet nélkül, láthatatlanul működik.
+   - Újabb verzió esetén megjeleníti a frissítési sávot/ablakot a változáslistával, letölti az `.apk` fájlt az alkalmazás saját gyorsítótárába (`cacheDir/updates/`, valós idejű haladásjelzéssel), majd `FileProvider` segítségével elindítja a rendszer APK-telepítőjét. Ha az *„Ismeretlen alkalmazások telepítése”* még nincs engedélyezve, közvetlenül a beállításokra navigál, visszatéréskor (`ON_RESUME`) pedig automatikusan elindítja a telepítést. A régi gyorsítótárazott APK-k induláskor automatikusan törlődnek.
 
 ---
 
@@ -207,6 +213,8 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.7.0` (`versionCode 8`)**
+  - **Beépített GitHub frissítés-ellenőrző és alkalmazáson belüli APK-telepítő:** internetkapcsolat esetén automatikusan (6 óránként) és a felső sáv gombjával manuálisan is ellenőrzi a legújabb GitHub Release-t, új verzió esetén sávval és részletes ablakkal jelez, valós idejű haladásjelzéssel letölti az `.apk`-t az alkalmazás gyorsítótárába, majd `FileProvider`-rel közvetlenül elindítja a rendszertelepítőt (hiányzó engedélynél a beállításokra navigál, visszatéréskor automatikusan folytatja). Offline módban továbbra is teljesen észrevétlen és 100%-ban internet nélkül használható.
 - **`v1.6.0` (`versionCode 7`)**
   - **34 dunaújvárosi nótafelvétel hozzáadása** (`Dunaújváros` / `Dunaújvárosi verzió`, 2-menetes `-12 LUFS` EBU R128 normalizálással és 24 kbps mono Opus tömörítéssel), köztük két új tétel teljes szöveggel (*Bölcsész Himnusz (dunaújvárosi)*, *Tavaszi szél*) és első valódi hangfelvétel a *Gépész Himnusz (dunaújvárosi)*, *Szervező Himnusz*, *Műszaki Menedzser Himnusz* és *A mi várunk* nótákhoz (**257 nóta, 196 hangos nóta, 453 felvétel**).
   - **Egységes refrén- és szólam-kiemelés:** mind a 239 `Ref.:` / `Ref.` / `Ref. ://` jelölés és minden szereplő/szólam egységesen normalizálva és kiemelve az alkalmazásban.
