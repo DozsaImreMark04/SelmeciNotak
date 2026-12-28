@@ -69,8 +69,7 @@ private fun SelmeciNotakApp(vm: MainViewModel = viewModel()) {
 
         AppUpdateDialog(
             state = updateState,
-            onDismiss = vm::closeUpdateDialog,
-            onRetryCheck = { vm.checkForUpdates(manual = true) },
+            onDismiss = vm::dismissUpdateDialog,
             onStartDownload = vm::startUpdateDownloadAndInstall,
             onCancelDownload = vm::cancelUpdateDownload,
             onOpenPermissionSettings = vm::openInstallPermissionSettings,
@@ -86,7 +85,6 @@ private fun SelmeciNotakApp(vm: MainViewModel = viewModel()) {
                 SongListScreen(
                     uiState = listState,
                     playback = playback,
-                    updateState = updateState,
                     isDarkTheme = isDark,
                     onQueryChange = vm::setQuery,
                     onSelectCategory = vm::selectCategory,
@@ -95,8 +93,6 @@ private fun SelmeciNotakApp(vm: MainViewModel = viewModel()) {
                     onToggleMultiVersionFilter = vm::toggleOnlyMultiVersion,
                     onCycleSort = vm::cycleSortMode,
                     onToggleDarkTheme = { vm.toggleDarkTheme(isDark) },
-                    onCheckOrOpenUpdate = vm::onTopBarUpdateClick,
-                    onDismissUpdateBanner = vm::dismissUpdateBanner,
                     onToggleFavorite = vm::toggleFavorite,
                     onOpenSong = { songId ->
                         navController.navigate("detail/$songId")

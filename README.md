@@ -25,13 +25,13 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 - **Egységes, hangos hangzás:** Minden felvétel 2-menetes EBU R128 hangerő-normalizálással (`-12 LUFS`, `-1.0 dBTP` csúcskorlátozással) van konvertálva, így a korábban halk felvételek is tisztán, hangosan és torzításmentesen szólnak.
 - **Olvasóbarát szövegnézet:** Állítható betűméret (`A−` / `A+`), kijelölhető szöveg, egységes szólam- és refrén-kiemelés (`Szóló:`, `Kar:`, `Ref.:`, `Ref.`, `Másik fordítás:`), szövegforrás-váltó (*Nóták 2023* / *Kollegalitás*), valamint *Háttér és történet* kártya szómagyarázatokkal.
 - **Két téma + képernyő ébren tartása:** Meleg pergamen világos téma (*Daloskönyv*) és esti sötét téma (*Bányalámpa*), valamint bekapcsolható képernyő-ébrentartás nótázás közben.
-- **Beépített frissítés-ellenőrző:** Ha van internetkapcsolat, az app automatikusan (és a felső sáv gombjával manuálisan is) figyeli a GitHub Releases új kiadásait, jelzi az új verziót, majd egy koppintással letölti és elindítja a telepítőt – internet nélkül továbbra is teljesen offline működik.
+- **Automatikus frissítés-ellenőrző:** Ha van internetkapcsolat és elérhető újabb GitHub kiadás, egy kis felugró ablak jelzi a frissítést, ahonnan egy koppintással letölthető és telepíthető az új APK – ha nincs frissítés vagy nincs internet, teljesen láthatatlan és 100%-ban offline működik.
 
 ---
 
 ## Gyors telepítés telefonra (APK)
 
-A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.7.0.apk`, ~115 MB).
+A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.7.1.apk`, ~115 MB).
 
 1. Töltsd le az `.apk` fájlt az Android telefonodra (Android 8.0 / API 26 vagy újabb szükséges).
 2. Nyisd meg a Fájlkezelőben, és engedélyezd az *Ismeretlen alkalmazások telepítése* opciót.

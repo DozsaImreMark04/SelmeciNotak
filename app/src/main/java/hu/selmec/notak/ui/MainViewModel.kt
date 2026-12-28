@@ -56,24 +56,18 @@ data class SongListUiState(
 data class UpdateUiState(
     val currentVersion: String = BuildConfig.VERSION_NAME,
     val availableRelease: ReleaseInfo? = null,
-    val isBannerDismissed: Boolean = false,
     val showDialog: Boolean = false,
-    val isChecking: Boolean = false,
-    val statusMessage: String? = null,
     val isDownloading: Boolean = false,
     val downloadedBytes: Long = 0L,
     val totalBytes: Long = 0L,
     val downloadedApkPath: String? = null,
     val needsInstallPermission: Boolean = false,
     val errorMessage: String? = null,
-) {
-    val hasUpdate: Boolean get() = availableRelease != null
-    val showBanner: Boolean get() = availableRelease != null && !isBannerDismissed
-}
+)
 
 const val CATEGORY_ALL = "Összes"
 const val CATEGORY_FAVORITES = "Kedvencek"
-private const val AUTO_UPDATE_INTERVAL_MS = 6L * 60L * 60L * 1000L // 6 óra
+private const val UPDATE_SNOOZE_MS = 12L * 60L * 60L * 1000L // 12 óra
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -175,11 +169,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch(Dispatchers.IO) {
             updater.cleanupOldApks()
-            val now = System.currentTimeMillis()
-            val last = repository.getLastUpdateCheckMs()
-            if (now - last >= AUTO_UPDATE_INTERVAL_MS) {
-                checkForUpdatesInternal(manual = false)
-            }
+            checkForUpdatesSilently()
         }
     }
 
@@ -259,87 +249,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         playerController.playSongVersion(song, recordingIndex)
     }
 
-    fun onTopBarUpdateClick() {
-        val cur = _updateState.value
-        if (cur.availableRelease != null || cur.isDownloading) {
-            _updateState.update { it.copy(showDialog = true, errorMessage = null) }
-        } else {
-            checkForUpdates(manual = true)
-        }
-    }
+    private suspend fun checkForUpdatesSilently() {
+        val result = updater.checkLatestRelease()
+        if (result !is CheckReleaseResult.UpdateAvailable) return
 
-    fun checkForUpdates(manual: Boolean = true) {
-        viewModelScope.launch {
-            checkForUpdatesInternal(manual = manual)
-        }
-    }
+        val rel = result.release
+        val now = System.currentTimeMillis()
+        val isSnoozed = repository.getDismissedUpdateVersion() == rel.version &&
+            (now - repository.getDismissedUpdateAtMs()) < UPDATE_SNOOZE_MS
+        if (isSnoozed) return
 
-    private suspend fun checkForUpdatesInternal(manual: Boolean) {
-        if (_updateState.value.isChecking || _updateState.value.isDownloading) return
+        val cached = updater.cachedApkFile(rel.version)
+        val hasCached = cached.exists() && rel.apkSizeBytes > 0L && cached.length() == rel.apkSizeBytes
         _updateState.update {
             it.copy(
-                isChecking = true,
-                showDialog = if (manual) true else it.showDialog,
-                statusMessage = null,
+                availableRelease = rel,
+                showDialog = true,
+                downloadedApkPath = if (hasCached) cached.absolutePath else null,
+                needsInstallPermission = false,
                 errorMessage = null,
             )
         }
-        val result = updater.checkLatestRelease()
-        val now = System.currentTimeMillis()
-        when (result) {
-            is CheckReleaseResult.UpdateAvailable -> {
-                repository.saveLastUpdateCheckMs(now)
-                val rel = result.release
-                val cached = updater.cachedApkFile(rel.version)
-                val hasCached = cached.exists() && rel.apkSizeBytes > 0L && cached.length() == rel.apkSizeBytes
-                val dismissed = !manual && repository.getDismissedUpdateVersion() == rel.version
-                _updateState.update {
-                    it.copy(
-                        isChecking = false,
-                        availableRelease = rel,
-                        isBannerDismissed = dismissed,
-                        downloadedApkPath = if (hasCached) cached.absolutePath else null,
-                        needsInstallPermission = false,
-                        errorMessage = null,
-                    )
-                }
-            }
-            CheckReleaseResult.UpToDate -> {
-                repository.saveLastUpdateCheckMs(now)
-                _updateState.update {
-                    it.copy(
-                        isChecking = false,
-                        availableRelease = null,
-                        statusMessage = if (manual) "A legfrissebb verziót használod (v${it.currentVersion})." else null,
-                        errorMessage = null,
-                    )
-                }
-            }
-            is CheckReleaseResult.Error -> {
-                _updateState.update {
-                    it.copy(
-                        isChecking = false,
-                        errorMessage = if (manual) result.message else null,
-                    )
-                }
-            }
-        }
     }
 
-    fun openUpdateDialog() {
-        _updateState.update { it.copy(showDialog = true, errorMessage = null) }
-    }
-
-    fun closeUpdateDialog() {
-        _updateState.update { it.copy(showDialog = false, errorMessage = null) }
-    }
-
-    fun dismissUpdateBanner() {
+    fun dismissUpdateDialog() {
         val ver = _updateState.value.availableRelease?.version
         if (ver != null) {
-            repository.saveDismissedUpdateVersion(ver)
+            repository.saveDismissedUpdate(ver, System.currentTimeMillis())
         }
-        _updateState.update { it.copy(isBannerDismissed = true) }
+        _updateState.update { it.copy(showDialog = false, errorMessage = null) }
     }
 
     fun startUpdateDownloadAndInstall() {
