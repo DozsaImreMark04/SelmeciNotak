@@ -42,6 +42,25 @@ A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](
 
 ---
 
+## Asztali változat (Windows és Linux)
+
+Ugyanaz az alkalmazás, ugyanazokkal a nótákkal, szintén teljesen offline. A **[Releases](../../releases)** oldalról tölthető le azoknál a kiadásoknál, amelyekhez asztali csomag is készült:
+
+- **Windows:** `SelmeciNotak-v<verzió>-Setup.exe`. Rendszergazdai jog nélkül települ. (A telepítő nincs aláírva, ezért a SmartScreen figyelmeztethet.)
+- **Linux:** `SelmeciNotak-v<verzió>-x86_64.AppImage`. Egyetlen fájl, telepíteni nem kell, csak futtathatóvá tenni (`chmod +x`).
+
+Széles ablakban a nótalista és a megnyitott nóta egymás mellett látszik, és a szöveg mellett ott a kotta is. A lejátszó sáv mindig az ablak alján van, hangerő-szabályzóval. Az alkalmazás itt is jelzi, ha van új kiadás, és frissíti önmagát.
+
+| Billentyű | Művelet |
+| :--- | :--- |
+| `Szóköz` | Lejátszás / szünet |
+| `←` / `→` | 10 másodperc vissza / előre |
+| `Ctrl` + `←` / `→` | Előző / következő dal vagy verzió |
+| `Ctrl` + `↑` / `↓` | Hangerő |
+| `Ctrl` + `F` | Keresés |
+
+---
+
 ## Fejlesztés és fordítás (Android Studio)
 
 ### Követelmények
@@ -64,6 +83,13 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 ```
 A kész, R8-cal optimalizált Release APK helye: `app/build/outputs/apk/release/app-release.apk`.
 
+### Asztali változat
+```powershell
+.\gradlew.bat :desktop:run          # indítás fejlesztés közben
+.\gradlew.bat :desktop:packageExe   # Windows telepítő (csak Windowson készíthető el)
+```
+Linuxon a `sh gradlew :desktop:createDistributable`, majd a `sh desktop/packaging/build-appimage.sh <verzió>` készíti el az AppImage fájlt. Kiadáskor ezeket a GitHub Actions végzi el (lásd a dokumentáció 7. fejezetét).
+
 ---
 
 ## Részletes dokumentáció
@@ -78,6 +104,8 @@ A teljes műszaki és felhasználói dokumentáció (architektúra, adatmodell, 
 
 - **Kotlin** + **Jetpack Compose** (Material 3)
 - **AndroidX Media3 ExoPlayer & MediaSession** (`1.11.2`) – háttérlejátszás, értesítési lejátszó widget és megnövelt PCM `AudioTrack` puffer
+- **Compose Multiplatform** – közös felület az Android- és az asztali változathoz
+- **Concentus** + `javax.sound` – Opus lejátszás az asztali változatban
 - **Navigation Compose** & **ViewModel / StateFlow**
 - **Kotlinx Serialization** – JSON katalógus feldolgozás
 - **Python 3** (`PyMuPDF`, `imageio-ffmpeg`) – daloskönyv-kinyerő, kotta-összerendelő és Opus konvertáló pipeline

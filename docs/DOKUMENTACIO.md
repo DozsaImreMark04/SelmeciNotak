@@ -59,7 +59,7 @@ SelmeciNotak/
 │   ├── DOKUMENTACIO.md                    # Ez a részletes dokumentáció
 │   └── images/                            # Képernyőképek
 ├── gradle/
-│   ├── libs.versions.toml                 # Függőségek verziókatalógusa
+│   ├── libs.versions.toml                 # Függőségek verziói és az alkalmazás verziószáma
 │   └── wrapper/                           # Gradle 9.9.4 wrapper
 ├── build.gradle.kts                       # Gyökér Gradle konfiguráció
 ├── settings.gradle.kts                    # Modulbeállítások
@@ -72,69 +72,94 @@ SelmeciNotak/
 │   ├── generate_kotta_musicxml.py         # MusicXML partitúrák előállítása
 │   ├── render_kotta_melodies.py           # MuseScore 4 dallam-renderelés
 │   └── musicxml/*.musicxml                # 8 kottás nóta MusicXML partitúrája
-└── app/
-    ├── build.gradle.kts                   # Alkalmazás-modul (Compose, Media3, noCompress ogg)
-    └── src/main/
-        ├── AndroidManifest.xml
-        ├── assets/
-        │   ├── catalog.json               # Összeállított nótakatalógus
-        │   ├── audio/*.ogg                # 453 db mono Opus hangfelvétel
-        │   └── kotta/*.webp               # 113 db WebP kottakép
-        ├── res/                           # Adaptív ikon, témák, erőforrások
-        └── java/hu/selmec/notak/
-            ├── MainActivity.kt            # Belépési pont, NavHost, KeepScreenOn, értesítési engedély
-            ├── data/
-            │   ├── SongModels.kt          # Katalógus adatmodellek, keresés-normalizálás
-            │   ├── PlaylistModels.kt      # Lejátszási lista adatmodellek (JSON szerializáció)
-            │   ├── CatalogRepository.kt   # JSON betöltés + SharedPreferences (listák, kedvencek, loop)
-            │   └── AppUpdater.kt          # GitHub Release frissítés-ellenőrző és APK letöltő
-            ├── player/
-            │   ├── PlaybackService.kt     # Media3 MediaSessionService (háttérlejátszás, notification widget)
-            │   └── AudioPlayerController.kt # MediaController kliens, sor (queue), loop és keverés
-            └── ui/
-                ├── MainViewModel.kt       # Szűrés, rendezés, kedvencek, listák, frissítés, beállítások
-                ├── theme/Theme.kt         # Daloskönyv (világos) & Bányalámpa (sötét) téma
-                ├── components/
-                │   ├── PlayerComponents.kt # MiniPlayerBar, SongPlayerDock, kottanézegető
-                │   ├── PlaylistComponents.kt # Listához adás, sor (QueueBottomSheet), dialógusok
-                │   └── UpdateComponents.kt # Felugró frissítési ablak (letöltés és telepítés)
-                └── screens/
-                    ├── SongListScreen.kt  # Daloskönyv és Listák fülek, kereső, szűrők
-                    ├── PlaylistDetailScreen.kt # Lejátszási lista szerkesztése, átrendezése és indítása
-                    └── SongDetailScreen.kt # Szöveg, Kotta és Verziók fülek
+├── .github/workflows/desktop.yml          # Az asztali csomagok elkészítése kiadáskor
+├── app/                                   # Android alkalmazás
+│   ├── build.gradle.kts                   # Alkalmazás-modul (Media3, noCompress ogg)
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── assets/                        # Az asztali változat is ezeket a fájlokat csomagolja be
+│       │   ├── catalog.json               # Összeállított nótakatalógus
+│       │   ├── audio/*.ogg                # 453 db mono Opus hangfelvétel
+│       │   └── kotta/*.webp               # 113 db WebP kottakép
+│       ├── res/                           # Adaptív ikon, témák, erőforrások
+│       └── java/hu/selmec/notak/
+│           ├── MainActivity.kt            # Belépési pont, KeepScreenOn, értesítési engedély
+│           ├── AndroidPlatform.kt         # Az AppPlatform Androidon (assetek, SharedPreferences, APK telepítés)
+│           └── player/
+│               ├── PlaybackService.kt     # Media3 MediaSessionService (háttérlejátszás, notification widget)
+│               └── Media3PlayerController.kt # MediaController kliens, sor (queue), loop és keverés
+├── shared/                                # Közös kód (Compose Multiplatform)
+│   └── src/commonMain/kotlin/hu/selmec/notak/
+│       ├── platform/AppPlatform.kt        # Amit a két rendszer eltérően old meg
+│       ├── data/
+│       │   ├── SongModels.kt              # Katalógus adatmodellek, keresés-normalizálás
+│       │   ├── PlaylistModels.kt          # Lejátszási lista adatmodellek (JSON szerializáció)
+│       │   ├── CatalogRepository.kt       # JSON betöltés + beállítások (listák, kedvencek, loop)
+│       │   └── AppUpdater.kt              # GitHub Release frissítés-ellenőrző és letöltő
+│       ├── player/
+│       │   ├── AudioPlayerController.kt   # A lejátszó közös felülete (interface)
+│       │   └── PlaybackState.kt           # Lejátszási állapot, ismétlési módok
+│       └── ui/
+│           ├── SelmeciNotakApp.kt         # NavHost, széles ablakban kétpaneles elrendezés
+│           ├── MainViewModel.kt           # Szűrés, rendezés, kedvencek, listák, frissítés, beállítások
+│           ├── theme/Theme.kt             # Daloskönyv (világos) & Bányalámpa (sötét) téma
+│           ├── components/
+│           │   ├── PlayerComponents.kt    # MiniPlayerBar, SongPlayerDock, kottanézegető
+│           │   ├── DesktopPlayerBar.kt    # Az asztali ablak lejátszó sávja, hangerővel
+│           │   ├── PlaylistComponents.kt  # Listához adás, sor (QueueBottomSheet), dialógusok
+│           │   ├── PointerModifiers.kt    # Egérgörgő-kezelés
+│           │   └── UpdateComponents.kt    # Felugró frissítési ablak (letöltés és telepítés)
+│           └── screens/
+│               ├── SongListScreen.kt      # Daloskönyv és Listák fülek, kereső, szűrők
+│               ├── PlaylistDetailScreen.kt # Lejátszási lista szerkesztése, átrendezése és indítása
+│               └── SongDetailScreen.kt    # Szöveg, Kotta és Verziók fülek
+└── desktop/                               # Windows és Linux alkalmazás
+    ├── build.gradle.kts                   # Csomagolás (jpackage), assetek átvétele az app modulból
+    ├── packaging/build-appimage.sh        # AppImage készítése
+    └── src/main/kotlin/hu/selmec/notak/desktop/
+        ├── Main.kt                        # Ablak és billentyűparancsok
+        ├── DesktopPlatform.kt             # Az AppPlatform asztali gépen
+        ├── DesktopInstaller.kt            # Az alkalmazás lecserélése az új kiadásra
+        ├── JsonPreferenceStore.kt         # Beállítások JSON fájlban
+        └── audio/                         # Ogg Opus dekódolás, lejátszás, sor, hangerő
 ```
 
 ---
 
 ## 4. Alkalmazás-architektúra
 
-Az alkalmazás **egy-Activity-s Jetpack Compose + MVVM** felépítést követ:
+Az alkalmazás **Compose + MVVM** felépítést követ. A felület, az állapotkezelés és az adatréteg a `shared` modulban van, ezt használja az egy-Activity-s Android alkalmazás (`app`) és az asztali alkalmazás (`desktop`) is:
 
 1. **Adatréteg (`data/`)**:
-   - `CatalogRepository` a `Dispatchers.IO` szálon olvassa be és deszerializálja az `assets/catalog.json` fájlt `kotlinx.serialization` segítségével.
-   - A felhasználói beállítások (kedvencek listája, saját lejátszási listák JSON-ként, ismétlési és keverési mód, világos/sötét téma, dalszöveg betűmérete, képernyő ébren tartása) `SharedPreferences`-ben (`selmeci_notak_prefs`) tárolódnak.
+   - `CatalogRepository` a `Dispatchers.IO` szálon olvassa be és deszerializálja a `catalog.json` fájlt `kotlinx.serialization` segítségével.
+   - A felhasználói beállítások (kedvencek listája, saját lejátszási listák JSON-ként, ismétlési és keverési mód, világos/sötét téma, dalszöveg betűmérete, képernyő ébren tartása) Androidon `SharedPreferences`-ben (`selmeci_notak_prefs`), asztali gépen egy `settings.json` fájlban tárolódnak (Windowson `%APPDATA%\SelmeciNotak`, Linuxon `~/.config/selmeci-notak`).
    - A `SongModels.kt` tartalmazza a `normalizeForSearch()` függvényt, amely ékezet- és írásjelmentes keresést biztosít a magyar ékezetes szövegekre.
 
 2. **Állapotkezelés (`ui/MainViewModel.kt`)**:
-   - Egyetlen `AndroidViewModel` tartja kézben a betöltött dalokat, szűrőállapotokat (`FilterState`), rendezési módot (`SortMode`), kedvenceket és témabeállításokat.
+   - Egyetlen `ViewModel` tartja kézben a betöltött dalokat, szűrőállapotokat (`FilterState`), rendezési módot (`SortMode`), kedvenceket és témabeállításokat.
    - A szűrt dalok listája reaktívan, `combine(...)` + `stateIn(...)` (`StateFlow<SongListUiState>`) segítségével frissül.
 
-3. **Hanglejátszás és háttérszolgáltatás (`player/PlaybackService.kt`, `player/AudioPlayerController.kt`)**:
+3. **Hanglejátszás és háttérszolgáltatás Androidon (`player/PlaybackService.kt`, `player/Media3PlayerController.kt`)**:
    - **AndroidX Media3 ExoPlayer + MediaSessionService** (`1.11.2`) végzi az `asset:///audio/<id>.ogg` fájlok dekódolását, lejátszását, a lejátszási sor (`queue`), az ismétlés (`REPEAT_MODE_OFF` / `REPEAT_MODE_ALL` / `REPEAT_MODE_ONE`) és a keverés (`shuffleModeEnabled`) kezelését háttérben futó `mediaPlayback` foreground szolgáltatásként.
    - A `MediaSession` automatikusan biztosítja az Android értesítési és zárképernyős lejátszó widgetet (ikonnal, metaadatokkal, tekerősávval, Előző / Lejátszás–Szünet / Következő, valamint egyéni Ismétlés és Keverés gombokkal). Az értesítésre koppintva az alkalmazás közvetlenül az épp szóló nótára ugrik.
-   - Az `AudioPlayerController` `MediaController`-en keresztül csatlakozik a `PlaybackService`-hez, és `StateFlow<PlaybackUiState>` segítségével frissíti a `SongPlayerDock`, a `MiniPlayerBar` és a `QueueBottomSheet` felületet.
+   - A `Media3PlayerController` `MediaController`-en keresztül csatlakozik a `PlaybackService`-hez, és `StateFlow<PlaybackUiState>` segítségével frissíti a `SongPlayerDock`, a `MiniPlayerBar` és a `QueueBottomSheet` felületet.
    - Az APK csomagolásnál az `app/build.gradle.kts`-ben be van állítva az `androidResources { noCompress += listOf("ogg", "webp") }`, így az Opus fájlok tömörítetlenül (`STORE`) kerülnek az APK-ba, ami gyorsabb indítást és pontosabb tekerést (seek) tesz lehetővé felesleges ZIP-kibontási terhelés nélkül.
    - A puffer-kiürülés és recsegés elkerülésére a `DefaultRenderersFactory` egyedi `DefaultAudioSink`-ot és megnövelt `DefaultAudioTrackBufferSizeProvider`-t használ (**1,5–3 másodperces PCM puffer**, `pcmBufferMultiplicationFactor = 8`), valamint `DefaultLoadControl`-t (15–30 mp előtöltéssel) és automatikus audio focus kezelést (`USAGE_MEDIA`, `CONTENT_TYPE_MUSIC`, `handleAudioBecomingNoisy = true`).
 
-4. **Felület és navigáció (`MainActivity.kt`, `ui/screens/`, `ui/components/`)**:
+4. **Felület és navigáció (`ui/SelmeciNotakApp.kt`, `ui/screens/`, `ui/components/`)**:
    - Három fő útvonal (`NavHost`): `"list"` (`SongListScreen` – *Daloskönyv* és *Listák* fülekkel), `"playlist/{playlistId}"` (`PlaylistDetailScreen`) és `"detail/{songId}"` (`SongDetailScreen`).
    - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Kotta`, `Verziók`). Ha egy nótához több szövegváltozat vagy forrás tartozik (pl. *Dal az Elnökhöz* 1–3. változata, *Nóták 2023* és *Kollegalitás* változatok), a `Szöveg` fül tetején a **Szövegváltozatok** választóval közvetlenül váltható az összes verzió.
-   - A kottaképek (`GIF`/`JPG`) aszinkron módon (`Dispatchers.IO`) töltődnek be `BitmapFactory`-val, és egy dedikált teljes képernyős dialógusban (`FullscreenSheetDialog`) 100%–450% között szabadon nagyíthatók és mozgathatók.
+   - A kottaképek (`GIF`/`JPG`) aszinkron módon (`Dispatchers.IO`) töltődnek be, és egy dedikált teljes képernyős dialógusban (`FullscreenSheetDialog`) 100%–450% között szabadon nagyíthatók és mozgathatók.
    - A `KeepScreenOnEffect` a részletoldalon aktívan tartja a kijelzőt (`FLAG_KEEP_SCREEN_ON`), amíg a felhasználó ki nem kapcsolja a felső sávban.
 
 5. **Beépített alkalmazás-frissítés (`data/AppUpdater.kt`, `ui/components/UpdateComponents.kt`)**:
    - Internetkapcsolat esetén induláskor csendben lekérdezi a GitHub `releases/latest` végpontot; ha nincs újabb verzió vagy offline a készülék, semmilyen felületi elem vagy hibaüzenet nem jelenik meg.
    - Újabb verzió esetén automatikusan megjelenik egy kis felugró frissítési ablak a változáslistával (a *Később* gomb 12 órára elhalasztja az adott verzió jelzését), amelyből egy koppintással letölthető az `.apk` az alkalmazás gyorsítótárába (`cacheDir/updates/`, valós idejű haladásjelzéssel), majd `FileProvider` segítségével elindítja a rendszer APK-telepítőjét. Ha az *„Ismeretlen alkalmazások telepítése”* még nincs engedélyezve, közvetlenül a beállításokra navigál, visszatéréskor (`ON_RESUME`) pedig automatikusan elindítja a telepítést. A régi gyorsítótárazott APK-k induláskor automatikusan törlődnek.
+
+6. **Asztali változat (`desktop/`)**:
+   - A Media3 csak Androidon érhető el, ezért az asztali lejátszó saját: az `OggOpusFile` bontja fel az Ogg fájlt, a Concentus dekódolja az Opus csomagokat, a hangot pedig a `javax.sound` játssza le. A sor, az ismétlés és a keverés ugyanúgy működik, mint Androidon.
+   - Legalább 900 dp széles ablakban a lista és a megnyitott nóta egymás mellett látszik. Ha a nóta panelje eléri a 760 dp-t, a szöveg és a kotta is egymás mellé kerül.
+   - Frissítéskor Linuxon az alkalmazás lecseréli a saját AppImage fájlját, és újraindul. Windowson elindítja a letöltött telepítőt, és kilép, mert futás közben a telepítő nem tudná felülírni a fájljait.
 
 ---
 
@@ -204,6 +229,7 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 7. Build és emulátor megjegyzések
 
+- **Verziószám és kiadás:** a verziót a `gradle/libs.versions.toml` tárolja (`appVersionName`, `appVersionCode`), így a két alkalmazás mindig azonos verziójú. A GitHub kiadás címkéje `v<appVersionName>` legyen (pl. `v1.8.0`), különben az asztali build hibával leáll. A kiadás közzététele után a `desktop.yml` workflow elkészíti és a kiadáshoz csatolja a Windows telepítőt és az AppImage fájlt. Az APK-t továbbra is kézzel kell feltölteni.
 - **Ékezetes mappaút Windows alatt:** Ha a projekt elérési útja ékezetes karaktert tartalmaz, az AGP 9 alapértelmezett útvonal-ellenőrzését a `gradle.properties`-ben szereplő `android.overridePathCheck=true` kapcsolja ki.
 - **Emulátor hangminőség (Windows):** Android Emulátoron a QEMU virtuális mikrofonja (`hw.audioInput=yes`) és a QuickBoot snapshot visszatöltése esetenként hangkeverő-késést és recsegést okozhat (különösen USB/vezeték nélküli fejhallgatóknál). Az AVD `config.ini` fájljában javasolt beállítások:
   ```ini
