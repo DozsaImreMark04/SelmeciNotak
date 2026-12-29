@@ -1,63 +1,61 @@
 package hu.selmec.notak.data
 
-import android.content.Context
+import hu.selmec.notak.platform.AssetSource
+import hu.selmec.notak.platform.PreferenceStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
-class CatalogRepository(private val context: Context) {
+class CatalogRepository(
+    private val prefs: PreferenceStore,
+    private val assets: AssetSource,
+) {
 
     private val json = Json {
         ignoreUnknownKeys = true
     }
 
-    private val prefs = context.getSharedPreferences("selmeci_notak_prefs", Context.MODE_PRIVATE)
-
     suspend fun loadCatalog(): List<Song> = withContext(Dispatchers.IO) {
-        context.assets.open("catalog.json").bufferedReader(Charsets.UTF_8).use { reader ->
+        assets.open("catalog.json").bufferedReader(Charsets.UTF_8).use { reader ->
             json.decodeFromString<CatalogData>(reader.readText()).songs
         }
     }
 
-    fun getFavorites(): Set<String> =
-        prefs.getStringSet(KEY_FAVORITES, emptySet())?.toSet() ?: emptySet()
+    fun getFavorites(): Set<String> = prefs.getStringSet(KEY_FAVORITES)
 
     fun saveFavorites(ids: Set<String>) {
-        prefs.edit().putStringSet(KEY_FAVORITES, ids).apply()
+        prefs.put(KEY_FAVORITES to ids)
     }
 
     fun getDarkThemePreference(): Boolean? =
         if (prefs.contains(KEY_DARK_THEME)) prefs.getBoolean(KEY_DARK_THEME, false) else null
 
     fun saveDarkThemePreference(dark: Boolean) {
-        prefs.edit().putBoolean(KEY_DARK_THEME, dark).apply()
+        prefs.put(KEY_DARK_THEME to dark)
     }
 
     fun getLyricsFontSize(): Float = prefs.getFloat(KEY_FONT_SIZE, 17f)
 
     fun saveLyricsFontSize(sizeSp: Float) {
-        prefs.edit().putFloat(KEY_FONT_SIZE, sizeSp).apply()
+        prefs.put(KEY_FONT_SIZE to sizeSp)
     }
 
     fun getKeepScreenOn(): Boolean = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
 
     fun saveKeepScreenOn(keepOn: Boolean) {
-        prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, keepOn).apply()
+        prefs.put(KEY_KEEP_SCREEN_ON to keepOn)
     }
 
-    fun getDismissedUpdateVersion(): String? = prefs.getString(KEY_DISMISSED_UPDATE_VERSION, null)
+    fun getDismissedUpdateVersion(): String? = prefs.getString(KEY_DISMISSED_UPDATE_VERSION)
 
     fun getDismissedUpdateAtMs(): Long = prefs.getLong(KEY_DISMISSED_UPDATE_AT_MS, 0L)
 
     fun saveDismissedUpdate(version: String, tsMs: Long) {
-        prefs.edit()
-            .putString(KEY_DISMISSED_UPDATE_VERSION, version)
-            .putLong(KEY_DISMISSED_UPDATE_AT_MS, tsMs)
-            .apply()
+        prefs.put(KEY_DISMISSED_UPDATE_VERSION to version, KEY_DISMISSED_UPDATE_AT_MS to tsMs)
     }
 
     fun getPlaylists(): List<UserPlaylist> {
-        val raw = prefs.getString(KEY_PLAYLISTS_JSON, null) ?: return emptyList()
+        val raw = prefs.getString(KEY_PLAYLISTS_JSON) ?: return emptyList()
         return runCatching {
             json.decodeFromString<PlaylistsStorage>(raw).playlists
         }.getOrDefault(emptyList())
@@ -68,19 +66,19 @@ class CatalogRepository(private val context: Context) {
             PlaylistsStorage.serializer(),
             PlaylistsStorage(version = 1, playlists = playlists),
         )
-        prefs.edit().putString(KEY_PLAYLISTS_JSON, encoded).apply()
+        prefs.put(KEY_PLAYLISTS_JSON to encoded)
     }
 
     fun getRepeatMode(): Int = prefs.getInt(KEY_REPEAT_MODE, 0)
 
     fun saveRepeatMode(mode: Int) {
-        prefs.edit().putInt(KEY_REPEAT_MODE, mode).apply()
+        prefs.put(KEY_REPEAT_MODE to mode)
     }
 
     fun getShuffleEnabled(): Boolean = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
 
     fun saveShuffleEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_SHUFFLE_ENABLED, enabled).apply()
+        prefs.put(KEY_SHUFFLE_ENABLED to enabled)
     }
 
     companion object {

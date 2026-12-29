@@ -1,9 +1,7 @@
 package hu.selmec.notak.ui
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import hu.selmec.notak.BuildConfig
 import hu.selmec.notak.data.AppUpdater
 import hu.selmec.notak.data.CatalogRepository
 import hu.selmec.notak.data.CheckReleaseResult
@@ -14,7 +12,7 @@ import hu.selmec.notak.data.SECTION_ORDER
 import hu.selmec.notak.data.Song
 import hu.selmec.notak.data.UserPlaylist
 import hu.selmec.notak.data.normalizeForSearch
-import hu.selmec.notak.player.AudioPlayerController
+import hu.selmec.notak.platform.AppPlatform
 import hu.selmec.notak.player.PlaybackUiState
 import hu.selmec.notak.player.QueueTrack
 import hu.selmec.notak.player.RepeatMode
@@ -62,13 +60,13 @@ data class SongListUiState(
 )
 
 data class UpdateUiState(
-    val currentVersion: String = BuildConfig.VERSION_NAME,
+    val currentVersion: String = "",
     val availableRelease: ReleaseInfo? = null,
     val showDialog: Boolean = false,
     val isDownloading: Boolean = false,
     val downloadedBytes: Long = 0L,
     val totalBytes: Long = 0L,
-    val downloadedApkPath: String? = null,
+    val downloadedPackagePath: String? = null,
     val needsInstallPermission: Boolean = false,
     val errorMessage: String? = null,
 )
@@ -77,11 +75,11 @@ const val CATEGORY_ALL = "Összes"
 const val CATEGORY_FAVORITES = "Kedvencek"
 private const val UPDATE_SNOOZE_MS = 12L * 60L * 60L * 1000L // 12 óra
 
-class MainViewModel(application: Application) : AndroidViewModel(application) {
+class MainViewModel(val platform: AppPlatform) : ViewModel() {
 
-    private val repository = CatalogRepository(application)
-    private val updater = AppUpdater(application)
-    val playerController = AudioPlayerController(application, viewModelScope, repository)
+    private val repository = CatalogRepository(platform.preferences, platform.assets)
+    private val updater = AppUpdater(platform.updateInstaller)
+    val playerController = platform.createPlayerController(viewModelScope, repository)
 
     private var downloadJob: Job? = null
 
@@ -104,7 +102,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _keepScreenOn = MutableStateFlow(repository.getKeepScreenOn())
     val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
 
-    private val _updateState = MutableStateFlow(UpdateUiState())
+    private val _updateState = MutableStateFlow(
+        UpdateUiState(currentVersion = platform.updateInstaller.currentVersion),
+    )
     val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
 
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -185,7 +185,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isLoading.value = false
         }
         viewModelScope.launch(Dispatchers.IO) {
-            updater.cleanupOldApks()
+            updater.cleanupOldPackages()
             checkForUpdatesSilently()
         }
     }
@@ -524,13 +524,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             (now - repository.getDismissedUpdateAtMs()) < UPDATE_SNOOZE_MS
         if (isSnoozed) return
 
-        val cached = updater.cachedApkFile(rel.version)
-        val hasCached = cached.exists() && rel.apkSizeBytes > 0L && cached.length() == rel.apkSizeBytes
+        val cached = updater.cachedPackageFile(rel.version)
+        val hasCached = cached.exists() && rel.packageSizeBytes > 0L && cached.length() == rel.packageSizeBytes
         _updateState.update {
             it.copy(
                 availableRelease = rel,
                 showDialog = true,
-                downloadedApkPath = if (hasCached) cached.absolutePath else null,
+                downloadedPackagePath = if (hasCached) cached.absolutePath else null,
                 needsInstallPermission = false,
                 errorMessage = null,
             )
@@ -555,13 +555,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     isDownloading = true,
                     downloadedBytes = 0L,
-                    totalBytes = release.apkSizeBytes,
+                    totalBytes = release.packageSizeBytes,
                     needsInstallPermission = false,
                     errorMessage = null,
                 )
             }
             try {
-                val apkFile = updater.downloadApk(release) { done, total ->
+                val packageFile = updater.downloadPackage(release) { done, total ->
                     _updateState.update {
                         it.copy(downloadedBytes = done, totalBytes = total)
                     }
@@ -569,10 +569,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _updateState.update {
                     it.copy(
                         isDownloading = false,
-                        downloadedApkPath = apkFile.absolutePath,
+                        downloadedPackagePath = packageFile.absolutePath,
                     )
                 }
-                launchInstallerFor(apkFile)
+                launchInstallerFor(packageFile)
             } catch (ce: CancellationException) {
                 _updateState.update {
                     it.copy(isDownloading = false, downloadedBytes = 0L)
@@ -595,29 +595,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openInstallPermissionSettings() {
-        updater.openInstallPermissionSettings()
+        platform.updateInstaller.openPermissionSettings()
     }
 
-    fun launchDownloadedApkInstaller() {
-        val path = _updateState.value.downloadedApkPath ?: return
+    fun launchDownloadedInstaller() {
+        val path = _updateState.value.downloadedPackagePath ?: return
         launchInstallerFor(File(path))
     }
 
     fun onAppResumed() {
         val cur = _updateState.value
-        if (cur.needsInstallPermission && cur.downloadedApkPath != null && updater.canInstallPackages()) {
-            launchInstallerFor(File(cur.downloadedApkPath))
+        if (cur.needsInstallPermission && cur.downloadedPackagePath != null && platform.updateInstaller.canInstall()) {
+            launchInstallerFor(File(cur.downloadedPackagePath))
         }
     }
 
     fun openReleaseInBrowser() {
         val url = _updateState.value.availableRelease?.htmlUrl
             ?: "https://github.com/DozsaImreMark04/SelmeciNotak/releases/latest"
-        updater.openInBrowser(url)
+        platform.updateInstaller.openInBrowser(url)
     }
 
-    private fun launchInstallerFor(apkFile: File) {
-        when (updater.launchApkInstaller(apkFile)) {
+    private fun launchInstallerFor(packageFile: File) {
+        when (platform.updateInstaller.install(packageFile)) {
             InstallLaunchResult.LAUNCHED -> {
                 _updateState.update { it.copy(needsInstallPermission = false, errorMessage = null) }
             }
@@ -627,10 +627,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             InstallLaunchResult.MISSING_FILE -> {
                 _updateState.update {
                     it.copy(
-                        downloadedApkPath = null,
+                        downloadedPackagePath = null,
                         needsInstallPermission = false,
                         errorMessage = "A letöltött telepítőfájl nem található, próbáld újra letölteni.",
                     )
+                }
+            }
+            InstallLaunchResult.FAILED -> {
+                _updateState.update {
+                    it.copy(errorMessage = "A telepítés nem sikerült. Töltsd le az új verziót a böngészőből.")
                 }
             }
         }

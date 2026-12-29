@@ -67,8 +67,8 @@ fun AppUpdateDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                val sizeText = if (release.apkSizeBytes > 0L) {
-                    " • ${formatMegabytes(release.apkSizeBytes)}"
+                val sizeText = if (release.packageSizeBytes > 0L) {
+                    " • ${formatMegabytes(release.packageSizeBytes)}"
                 } else {
                     ""
                 }
@@ -99,7 +99,7 @@ fun AppUpdateDialog(
                 }
 
                 if (state.isDownloading) {
-                    val total = state.totalBytes.coerceAtLeast(release.apkSizeBytes)
+                    val total = state.totalBytes.coerceAtLeast(release.packageSizeBytes)
                     val progress = if (total > 0L) {
                         (state.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                     } else {
@@ -169,7 +169,7 @@ fun AppUpdateDialog(
                     }
                 }
 
-                state.downloadedApkPath != null -> {
+                state.downloadedPackagePath != null -> {
                     Button(onClick = onLaunchInstaller) {
                         Icon(
                             imageVector = Icons.Filled.SystemUpdate,

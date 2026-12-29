@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SelmeciNotak"
-include(":app")
+include(":app", ":shared", ":desktop")

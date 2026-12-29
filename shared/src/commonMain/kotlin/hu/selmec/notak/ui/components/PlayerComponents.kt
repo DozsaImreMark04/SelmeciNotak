@@ -1,7 +1,5 @@
 package hu.selmec.notak.ui.components
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -67,11 +66,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,6 +78,7 @@ import androidx.compose.ui.window.DialogProperties
 import hu.selmec.notak.data.SheetMusic
 import hu.selmec.notak.data.Song
 import hu.selmec.notak.data.formatDurationMs
+import hu.selmec.notak.platform.LocalAppPlatform
 import hu.selmec.notak.player.PlaybackUiState
 import hu.selmec.notak.player.RepeatMode
 import kotlinx.coroutines.Dispatchers
@@ -303,7 +302,10 @@ fun SongPlayerDock(
                 val labelCounts = remember(song.id) {
                     song.recordings.groupingBy { it.shortLabel }.eachCount()
                 }
+                val versionRowState = rememberLazyListState()
                 LazyRow(
+                    state = versionRowState,
+                    modifier = Modifier.scrollRowWithWheel(versionRowState),
                     contentPadding = PaddingValues(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -592,16 +594,12 @@ private fun DockTogglePill(
 }
 
 @Composable
-fun rememberAssetBitmap(assetPath: String): Bitmap? {
-    val context = LocalContext.current
-    var bitmap by remember(assetPath) { mutableStateOf<Bitmap?>(null) }
+fun rememberAssetBitmap(assetPath: String): ImageBitmap? {
+    val assets = LocalAppPlatform.current.assets
+    var bitmap by remember(assetPath) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(assetPath) {
         bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                context.assets.open(assetPath).use { stream ->
-                    BitmapFactory.decodeStream(stream)
-                }
-            }.getOrNull()
+            runCatching { assets.loadBitmap(assetPath) }.getOrNull()
         }
     }
     return bitmap
@@ -655,7 +653,7 @@ fun SheetMusicCard(
             HorizontalDivider(color = Color(0xFFE2DACB))
             if (bitmap != null) {
                 Image(
-                    bitmap = bitmap.asImageBitmap(),
+                    bitmap = bitmap,
                     contentDescription = "Kotta",
                     contentScale = ContentScale.FillWidth,
                     modifier = Modifier
@@ -684,6 +682,7 @@ fun FullscreenSheetDialog(
     onDismiss: () -> Unit,
 ) {
     val bitmap = rememberAssetBitmap(sheet.file)
+    val isDesktop = LocalAppPlatform.current.isDesktop
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
@@ -712,6 +711,10 @@ fun FullscreenSheetDialog(
                                 },
                             )
                         }
+                        .onWheel { delta ->
+                            scale = (scale * (1f - delta * 0.1f)).coerceIn(1f, 4.5f)
+                            if (scale <= 1.01f) offset = Offset.Zero
+                        }
                         .pointerInput(Unit) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 val nextScale = (scale * zoom).coerceIn(1f, 4.5f)
@@ -726,7 +729,7 @@ fun FullscreenSheetDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
-                        bitmap = bitmap.asImageBitmap(),
+                        bitmap = bitmap,
                         contentDescription = songTitle,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
@@ -776,7 +779,8 @@ fun FullscreenSheetDialog(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "Kétujjas nagyítás vagy dupla koppintás (${(scale * 100).toInt()}%)",
+                            text = (if (isDesktop) "Nagyítás görgővel vagy dupla kattintással" else "Kétujjas nagyítás vagy dupla koppintás") +
+                                " (${(scale * 100).toInt()}%)",
                             color = Color.White.copy(alpha = 0.8f),
                             style = MaterialTheme.typography.labelSmall,
                         )

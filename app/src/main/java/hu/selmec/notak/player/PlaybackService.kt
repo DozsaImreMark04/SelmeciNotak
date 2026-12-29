@@ -25,6 +25,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import hu.selmec.notak.MainActivity
 import hu.selmec.notak.R
+import hu.selmec.notak.androidCatalogRepository
 import hu.selmec.notak.data.CatalogRepository
 
 @OptIn(UnstableApi::class)
@@ -35,7 +36,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        repository = CatalogRepository(this)
+        repository = androidCatalogRepository(this)
 
         val notificationProvider = DefaultMediaNotificationProvider.Builder(this)
             .build()
@@ -124,10 +125,9 @@ class PlaybackService : MediaSessionService() {
                 val p = session.player
                 when (customCommand.customAction) {
                     COMMAND_CYCLE_REPEAT -> {
-                        val nextMode = nextRepeatMode(
-                            current = p.repeatMode,
-                            isQueue = p.mediaItemCount > 1,
-                        )
+                        val nextMode = p.repeatMode.toRepeatMode()
+                            .next(isQueue = p.mediaItemCount > 1)
+                            .toStoredInt()
                         p.repeatMode = nextMode
                         repository.saveRepeatMode(nextMode)
                         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -230,21 +230,6 @@ class PlaybackService : MediaSessionService() {
             Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ONE
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ALL
             else -> Player.REPEAT_MODE_OFF
-        }
-
-        fun nextRepeatMode(current: Int, isQueue: Boolean): Int {
-            return if (isQueue) {
-                when (current) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
-                }
-            } else {
-                when (current) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
-                }
-            }
         }
     }
 }

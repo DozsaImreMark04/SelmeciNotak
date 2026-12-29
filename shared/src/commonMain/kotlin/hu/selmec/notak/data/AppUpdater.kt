@@ -1,11 +1,6 @@
 package hu.selmec.notak.data
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import androidx.core.content.FileProvider
-import hu.selmec.notak.BuildConfig
+import hu.selmec.notak.platform.UpdateInstaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -25,9 +20,8 @@ data class ReleaseInfo(
     val title: String,
     val notes: String,
     val htmlUrl: String,
-    val apkUrl: String,
-    val apkName: String,
-    val apkSizeBytes: Long,
+    val packageUrl: String,
+    val packageSizeBytes: Long,
 )
 
 @Serializable
@@ -58,32 +52,33 @@ enum class InstallLaunchResult {
     LAUNCHED,
     NEEDS_PERMISSION,
     MISSING_FILE,
+    FAILED,
 }
 
-class AppUpdater(private val context: Context) {
+class AppUpdater(private val installer: UpdateInstaller) {
 
     private val json = Json {
         ignoreUnknownKeys = true
     }
 
     private val updatesDir: File
-        get() = File(context.cacheDir, "updates").apply { mkdirs() }
+        get() = installer.updatesDir.apply { mkdirs() }
 
-    fun cachedApkFile(version: String): File {
+    fun cachedPackageFile(version: String): File {
         val safeVer = version.replace(Regex("[^0-9A-Za-z._-]"), "_")
-        return File(updatesDir, "SelmeciNotak-v$safeVer.apk")
+        return File(updatesDir, "SelmeciNotak-v$safeVer${installer.packageSuffix.orEmpty()}")
     }
 
-    /** Régi vagy már telepített frissítési APK-k eltakarítása a gyorsítótárból. */
-    fun cleanupOldApks(currentVersion: String = BuildConfig.VERSION_NAME) {
-        val dir = File(context.cacheDir, "updates")
+    /** Régi vagy már telepített frissítési csomagok eltakarítása a gyorsítótárból. */
+    fun cleanupOldPackages(currentVersion: String = installer.currentVersion) {
+        val dir = installer.updatesDir
         if (!dir.exists()) return
         dir.listFiles()?.forEach { file ->
             if (file.name.endsWith(".tmp")) {
                 file.delete()
                 return@forEach
             }
-            val match = Regex("SelmeciNotak-v(.+)\\.apk$").find(file.name)
+            val match = Regex("SelmeciNotak-v(.+)\\.[A-Za-z]+$").find(file.name)
             val fileVer = match?.groupValues?.getOrNull(1)
             if (fileVer == null || !isNewerVersion(fileVer, currentVersion)) {
                 file.delete()
@@ -92,8 +87,9 @@ class AppUpdater(private val context: Context) {
     }
 
     suspend fun checkLatestRelease(
-        currentVersion: String = BuildConfig.VERSION_NAME,
+        currentVersion: String = installer.currentVersion,
     ): CheckReleaseResult = withContext(Dispatchers.IO) {
+        val suffix = installer.packageSuffix ?: return@withContext CheckReleaseResult.UpToDate
         try {
             val conn = openConnection(LATEST_RELEASE_API, accept = "application/vnd.github+json")
             try {
@@ -110,7 +106,7 @@ class AppUpdater(private val context: Context) {
                 if (!isNewerVersion(remoteVersion, currentVersion)) {
                     return@withContext CheckReleaseResult.UpToDate
                 }
-                val apkAsset = dto.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                val asset = dto.assets.firstOrNull { it.name.endsWith(suffix, ignoreCase = true) }
                     ?: return@withContext CheckReleaseResult.UpToDate
                 val info = ReleaseInfo(
                     version = remoteVersion,
@@ -118,9 +114,8 @@ class AppUpdater(private val context: Context) {
                     title = dto.name.ifBlank { "Selmeci Nóták ${dto.tagName}" },
                     notes = cleanMarkdownNotes(dto.body),
                     htmlUrl = dto.htmlUrl.ifBlank { RELEASES_PAGE_URL },
-                    apkUrl = apkAsset.downloadUrl,
-                    apkName = apkAsset.name,
-                    apkSizeBytes = apkAsset.size,
+                    packageUrl = asset.downloadUrl,
+                    packageSizeBytes = asset.size,
                 )
                 CheckReleaseResult.UpdateAvailable(info)
             } finally {
@@ -133,25 +128,25 @@ class AppUpdater(private val context: Context) {
         }
     }
 
-    suspend fun downloadApk(
+    suspend fun downloadPackage(
         release: ReleaseInfo,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
     ): File = withContext(Dispatchers.IO) {
-        val targetFile = cachedApkFile(release.version)
-        if (targetFile.exists() && release.apkSizeBytes > 0L && targetFile.length() == release.apkSizeBytes) {
-            onProgress(release.apkSizeBytes, release.apkSizeBytes)
+        val targetFile = cachedPackageFile(release.version)
+        if (targetFile.exists() && release.packageSizeBytes > 0L && targetFile.length() == release.packageSizeBytes) {
+            onProgress(release.packageSizeBytes, release.packageSizeBytes)
             return@withContext targetFile
         }
         val tmpFile = File(updatesDir, "${targetFile.name}.tmp")
         if (tmpFile.exists()) tmpFile.delete()
 
-        val conn = openConnection(release.apkUrl, accept = "application/octet-stream", readTimeoutMs = 30_000)
+        val conn = openConnection(release.packageUrl, accept = "application/octet-stream", readTimeoutMs = 30_000)
         try {
             val code = conn.responseCode
             if (code !in 200..299) {
                 throw IllegalStateException("Letöltési hiba (HTTP $code)")
             }
-            val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: release.apkSizeBytes
+            val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: release.packageSizeBytes
             var downloaded = 0L
             var lastReported = 0L
             val buf = ByteArray(32 * 1024)
@@ -171,6 +166,10 @@ class AppUpdater(private val context: Context) {
                     output.flush()
                 }
             }
+            // Megszakadt kapcsolatnál a stream hiba nélkül is véget érhet: csonka csomagot ne telepítsünk
+            if (totalBytes > 0L && downloaded != totalBytes) {
+                throw IllegalStateException("a letöltés félbeszakadt")
+            }
             onProgress(downloaded, totalBytes.coerceAtLeast(downloaded))
             if (targetFile.exists()) targetFile.delete()
             if (!tmpFile.renameTo(targetFile)) {
@@ -184,43 +183,6 @@ class AppUpdater(private val context: Context) {
         } finally {
             conn.disconnect()
         }
-    }
-
-    fun canInstallPackages(): Boolean = context.packageManager.canRequestPackageInstalls()
-
-    fun launchApkInstaller(apkFile: File): InstallLaunchResult {
-        if (!apkFile.exists() || apkFile.length() == 0L) return InstallLaunchResult.MISSING_FILE
-        if (!canInstallPackages()) return InstallLaunchResult.NEEDS_PERMISSION
-
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile,
-        )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-        return InstallLaunchResult.LAUNCHED
-    }
-
-    fun openInstallPermissionSettings() {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}"),
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    }
-
-    fun openInBrowser(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
     }
 
     private fun openConnection(
@@ -237,7 +199,7 @@ class AppUpdater(private val context: Context) {
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 setRequestProperty("Accept", accept)
-                setRequestProperty("User-Agent", "SelmeciNotak-Android/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("User-Agent", installer.userAgent)
             }
             val code = conn.responseCode
             if (code in 300..399) {

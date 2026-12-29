@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -70,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,11 +80,13 @@ import hu.selmec.notak.data.Song
 import hu.selmec.notak.data.UserPlaylist
 import hu.selmec.notak.data.formatDurationSeconds
 import hu.selmec.notak.data.normalizeForSearch
+import hu.selmec.notak.platform.LocalAppPlatform
 import hu.selmec.notak.player.PlaybackUiState
 import hu.selmec.notak.ui.CATEGORY_FAVORITES
 import hu.selmec.notak.ui.SongListUiState
 import hu.selmec.notak.ui.components.CreateOrRenamePlaylistDialog
 import hu.selmec.notak.ui.components.MiniPlayerBar
+import hu.selmec.notak.ui.components.scrollRowWithWheel
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -112,6 +117,8 @@ fun SongListScreen(
     onOpenQueue: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onStopPlayback: () -> Unit,
+    showMiniPlayer: Boolean = true,
+    searchFocusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     val pagerState = rememberPagerState(pageCount = { 2 })
     val coroutineScope = rememberCoroutineScope()
@@ -206,13 +213,15 @@ fun SongListScreen(
             }
         },
         bottomBar = {
-            MiniPlayerBar(
-                playback = playback,
-                onOpenSong = onOpenSong,
-                onOpenQueue = onOpenQueue,
-                onTogglePlayPause = onTogglePlayPause,
-                onStop = onStopPlayback,
-            )
+            if (showMiniPlayer) {
+                MiniPlayerBar(
+                    playback = playback,
+                    onOpenSong = onOpenSong,
+                    onOpenQueue = onOpenQueue,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onStop = onStopPlayback,
+                )
+            }
         },
     ) { innerPadding ->
         Column(
@@ -284,6 +293,7 @@ fun SongListScreen(
                         onOpenSong = onOpenSong,
                         onQuickPlaySong = onQuickPlaySong,
                         onAddSongToPlaylist = onAddSongToPlaylist,
+                        searchFocusRequester = searchFocusRequester,
                     )
                 } else {
                     PlaylistsTabContent(
@@ -316,7 +326,11 @@ private fun CatalogTabContent(
     onOpenSong: (String) -> Unit,
     onQuickPlaySong: (Song) -> Unit,
     onAddSongToPlaylist: (Song) -> Unit,
+    searchFocusRequester: FocusRequester,
 ) {
+    val listState = rememberLazyListState()
+    val categoryRowState = rememberLazyListState()
+
     Column(modifier = Modifier.fillMaxSize()) {
         // Keresőmező
         OutlinedTextField(
@@ -324,7 +338,8 @@ private fun CatalogTabContent(
             onValueChange = onQueryChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .focusRequester(searchFocusRequester),
             placeholder = {
                 Text(
                     text = "Keresés címre vagy dalszövegre…",
@@ -360,6 +375,8 @@ private fun CatalogTabContent(
 
         // Kategóriák
         LazyRow(
+            state = categoryRowState,
+            modifier = Modifier.scrollRowWithWheel(categoryRowState),
             contentPadding = PaddingValues(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -458,26 +475,30 @@ private fun CatalogTabContent(
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(uiState.filteredSongs, key = { it.id }) { song ->
-                    val isPlayingThis = playback.song?.id == song.id && playback.isPlaying
-                    val isCurrentThis = playback.song?.id == song.id
-                    SongListCard(
-                        song = song,
-                        searchQuery = uiState.filter.query,
-                        isFavorite = song.id in uiState.favorites,
-                        isCurrent = isCurrentThis,
-                        isPlaying = isPlayingThis,
-                        onClick = { onOpenSong(song.id) },
-                        onQuickPlay = { onQuickPlaySong(song) },
-                        onAddToPlaylist = { onAddSongToPlaylist(song) },
-                        onToggleFavorite = { onToggleFavorite(song.id) },
-                    )
+            Box(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(uiState.filteredSongs, key = { it.id }) { song ->
+                        val isPlayingThis = playback.song?.id == song.id && playback.isPlaying
+                        val isCurrentThis = playback.song?.id == song.id
+                        SongListCard(
+                            song = song,
+                            searchQuery = uiState.filter.query,
+                            isFavorite = song.id in uiState.favorites,
+                            isCurrent = isCurrentThis,
+                            isPlaying = isPlayingThis,
+                            onClick = { onOpenSong(song.id) },
+                            onQuickPlay = { onQuickPlaySong(song) },
+                            onAddToPlaylist = { onAddSongToPlaylist(song) },
+                            onToggleFavorite = { onToggleFavorite(song.id) },
+                        )
+                    }
                 }
+                with(LocalAppPlatform.current) { ListScrollbar(listState) }
             }
         }
     }

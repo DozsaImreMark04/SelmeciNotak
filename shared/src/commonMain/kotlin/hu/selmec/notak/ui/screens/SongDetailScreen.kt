@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -79,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hu.selmec.notak.data.SheetMusic
 import hu.selmec.notak.data.Song
+import hu.selmec.notak.platform.LocalAppPlatform
 import hu.selmec.notak.player.PlaybackUiState
 import hu.selmec.notak.ui.components.FullscreenSheetDialog
 import hu.selmec.notak.ui.components.MiniPlayerBar
@@ -86,7 +88,9 @@ import hu.selmec.notak.ui.components.SheetMusicCard
 import hu.selmec.notak.ui.components.SongPlayerDock
 import kotlinx.coroutines.launch
 
-private enum class DetailTab { LYRICS, SHEETS, VERSIONS }
+private enum class DetailTab { LYRICS, SHEETS, LYRICS_AND_SHEETS, VERSIONS }
+
+private val SIDE_BY_SIDE_MIN_WIDTH = 760.dp
 
 private val REF_STANDALONE_REGEX = Regex(
     "^((?:Refr?\\.?|Refrén):?)(\\s*://.*)?$",
@@ -135,27 +139,7 @@ fun SongDetailScreen(
     onStopPlayback: () -> Unit,
     onOpenPlayingSong: (String) -> Unit,
 ) {
-    val availableTabs = remember(song.id) {
-        buildList {
-            if (song.hasLyrics) add(DetailTab.LYRICS)
-            if (song.hasSheets) add(DetailTab.SHEETS)
-            if (song.hasRecordings) add(DetailTab.VERSIONS)
-        }
-    }
-
-    val pagerState = rememberPagerState(
-        initialPage = 0,
-        pageCount = { availableTabs.size.coerceAtLeast(1) },
-    )
-    val coroutineScope = rememberCoroutineScope()
-    val safeTabIndex = pagerState.currentPage.coerceIn(0, (availableTabs.size - 1).coerceAtLeast(0))
-
-    LaunchedEffect(song.id) {
-        if (pagerState.currentPage != 0) {
-            pagerState.scrollToPage(0)
-        }
-    }
-
+    val isDesktop = LocalAppPlatform.current.isDesktop
     var selectedLyricsVersion by rememberSaveable(song.id) { mutableIntStateOf(0) }
     var fullscreenSheet by remember { mutableStateOf<SheetMusic?>(null) }
 
@@ -210,20 +194,22 @@ fun SongDetailScreen(
                             )
                         }
                     }
-                    IconButton(onClick = onToggleKeepScreenOn) {
-                        Icon(
-                            imageVector = if (keepScreenOn) Icons.Filled.WbSunny else Icons.Filled.ScreenLockPortrait,
-                            contentDescription = if (keepScreenOn) {
-                                "Képernyő ébren tartása bekapcsolva"
-                            } else {
-                                "Képernyő ébren tartása kikapcsolva"
-                            },
-                            tint = if (keepScreenOn) {
-                                MaterialTheme.colorScheme.secondary
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            },
-                        )
+                    if (!isDesktop) {
+                        IconButton(onClick = onToggleKeepScreenOn) {
+                            Icon(
+                                imageVector = if (keepScreenOn) Icons.Filled.WbSunny else Icons.Filled.ScreenLockPortrait,
+                                contentDescription = if (keepScreenOn) {
+                                    "Képernyő ébren tartása bekapcsolva"
+                                } else {
+                                    "Képernyő ébren tartása kikapcsolva"
+                                },
+                                tint = if (keepScreenOn) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                },
+                            )
+                        }
                     }
                     IconButton(onClick = onToggleFavorite) {
                         Icon(
@@ -266,93 +252,143 @@ fun SongDetailScreen(
             }
         },
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (availableTabs.size > 1) {
-                PrimaryTabRow(
-                    selectedTabIndex = safeTabIndex,
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                ) {
-                    availableTabs.forEachIndexed { idx, tab ->
-                        val (label, icon) = when (tab) {
-                            DetailTab.LYRICS -> (if (song.lyrics.size > 1) "Szöveg (${song.lyrics.size})" else "Szöveg") to Icons.Outlined.Description
-                            DetailTab.SHEETS -> (if (song.sheets.size > 1) "Kotta (${song.sheets.size})" else "Kotta") to Icons.AutoMirrored.Filled.QueueMusic
-                            DetailTab.VERSIONS -> "Verziók (${song.recordings.size})" to Icons.Filled.LibraryMusic
-                        }
-                        Tab(
-                            selected = safeTabIndex == idx,
-                            onClick = {
-                                coroutineScope.launch { pagerState.animateScrollToPage(idx) }
-                            },
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        text = label,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            },
-                        )
+            val sideBySide = isDesktop && song.hasLyrics && song.hasSheets && maxWidth >= SIDE_BY_SIDE_MIN_WIDTH
+            val availableTabs = remember(song.id, sideBySide) {
+                buildList {
+                    if (sideBySide) {
+                        add(DetailTab.LYRICS_AND_SHEETS)
+                    } else {
+                        if (song.hasLyrics) add(DetailTab.LYRICS)
+                        if (song.hasSheets) add(DetailTab.SHEETS)
                     }
+                    if (song.hasRecordings) add(DetailTab.VERSIONS)
                 }
             }
 
-            if (availableTabs.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("Ehhez a tételhez nincs megjeleníthető tartalom.")
+            val pagerState = rememberPagerState(
+                initialPage = 0,
+                pageCount = { availableTabs.size.coerceAtLeast(1) },
+            )
+            val coroutineScope = rememberCoroutineScope()
+            val safeTabIndex = pagerState.currentPage.coerceIn(0, (availableTabs.size - 1).coerceAtLeast(0))
+
+            LaunchedEffect(song.id) {
+                if (pagerState.currentPage != 0) {
+                    pagerState.scrollToPage(0)
                 }
-            } else {
-                HorizontalPager(
-                    state = pagerState,
-                    userScrollEnabled = availableTabs.size > 1,
-                    modifier = Modifier.fillMaxSize(),
-                ) { page ->
-                    when (availableTabs.getOrNull(page)) {
-                        DetailTab.LYRICS -> LyricsTabContent(
-                            song = song,
-                            selectedVersion = selectedLyricsVersion,
-                            onSelectVersion = { selectedLyricsVersion = it },
-                            fontSizeSp = lyricsFontSize,
-                            onChangeFontSize = onChangeFontSize,
-                            onJumpToSheets = if (song.hasSheets) {
-                                {
-                                    val sheetsIdx = availableTabs.indexOf(DetailTab.SHEETS)
-                                    if (sheetsIdx >= 0) {
-                                        coroutineScope.launch { pagerState.animateScrollToPage(sheetsIdx) }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (availableTabs.size > 1) {
+                    PrimaryTabRow(
+                        selectedTabIndex = safeTabIndex,
+                        containerColor = MaterialTheme.colorScheme.background,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ) {
+                        availableTabs.forEachIndexed { idx, tab ->
+                            val (label, icon) = when (tab) {
+                                DetailTab.LYRICS -> (if (song.lyrics.size > 1) "Szöveg (${song.lyrics.size})" else "Szöveg") to Icons.Outlined.Description
+                                DetailTab.SHEETS -> (if (song.sheets.size > 1) "Kotta (${song.sheets.size})" else "Kotta") to Icons.AutoMirrored.Filled.QueueMusic
+                                DetailTab.LYRICS_AND_SHEETS -> "Szöveg és kotta" to Icons.Outlined.Description
+                                DetailTab.VERSIONS -> "Verziók (${song.recordings.size})" to Icons.Filled.LibraryMusic
+                            }
+                            Tab(
+                                selected = safeTabIndex == idx,
+                                onClick = {
+                                    coroutineScope.launch { pagerState.animateScrollToPage(idx) }
+                                },
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
+                                },
+                            )
+                        }
+                    }
+                }
+
+                if (availableTabs.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Ehhez a tételhez nincs megjeleníthető tartalom.")
+                    }
+                } else {
+                    HorizontalPager(
+                        state = pagerState,
+                        userScrollEnabled = availableTabs.size > 1,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        when (availableTabs.getOrNull(page)) {
+                            DetailTab.LYRICS -> LyricsTabContent(
+                                song = song,
+                                selectedVersion = selectedLyricsVersion,
+                                onSelectVersion = { selectedLyricsVersion = it },
+                                fontSizeSp = lyricsFontSize,
+                                onChangeFontSize = onChangeFontSize,
+                                onJumpToSheets = if (song.hasSheets) {
+                                    {
+                                        val sheetsIdx = availableTabs.indexOf(DetailTab.SHEETS)
+                                        if (sheetsIdx >= 0) {
+                                            coroutineScope.launch { pagerState.animateScrollToPage(sheetsIdx) }
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+
+                            DetailTab.SHEETS -> SheetsTabContent(
+                                song = song,
+                                onOpenFullscreen = { fullscreenSheet = it },
+                            )
+
+                            DetailTab.LYRICS_AND_SHEETS -> Row(modifier = Modifier.fillMaxSize()) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    LyricsTabContent(
+                                        song = song,
+                                        selectedVersion = selectedLyricsVersion,
+                                        onSelectVersion = { selectedLyricsVersion = it },
+                                        fontSizeSp = lyricsFontSize,
+                                        onChangeFontSize = onChangeFontSize,
+                                        onJumpToSheets = null,
+                                    )
                                 }
-                            } else {
-                                null
-                            },
-                        )
+                                Box(modifier = Modifier.weight(1f)) {
+                                    SheetsTabContent(
+                                        song = song,
+                                        onOpenFullscreen = { fullscreenSheet = it },
+                                    )
+                                }
+                            }
 
-                        DetailTab.SHEETS -> SheetsTabContent(
-                            song = song,
-                            onOpenFullscreen = { fullscreenSheet = it },
-                        )
+                            DetailTab.VERSIONS -> VersionsTabContent(
+                                song = song,
+                                playback = playback,
+                                onPlayVersion = onPlayVersion,
+                                onAddVersionToPlaylist = onAddVersionToPlaylist,
+                            )
 
-                        DetailTab.VERSIONS -> VersionsTabContent(
-                            song = song,
-                            playback = playback,
-                            onPlayVersion = onPlayVersion,
-                            onAddVersionToPlaylist = onAddVersionToPlaylist,
-                        )
-
-                        null -> Unit
+                            null -> Unit
+                        }
                     }
                 }
             }
@@ -575,7 +611,11 @@ private fun SheetsTabContent(
     ) {
         item {
             Text(
-                text = "Koppints a kottára a teljes képernyős, nagyítható nézethez.",
+                text = if (LocalAppPlatform.current.isDesktop) {
+                    "Kattints a kottára a teljes méretű, nagyítható nézethez."
+                } else {
+                    "Koppints a kottára a teljes képernyős, nagyítható nézethez."
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

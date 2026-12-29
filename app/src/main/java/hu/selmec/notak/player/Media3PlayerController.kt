@@ -33,63 +33,18 @@ import java.io.ByteArrayOutputStream
 import java.util.UUID
 import kotlin.random.Random
 
-enum class RepeatMode {
-    OFF,
-    ALL,
-    ONE,
-}
-
-data class QueueTrack(
-    val queueId: String,
-    val song: Song,
-    val recordingIndex: Int,
-) {
-    val recording: Recording?
-        get() = song.recordings.getOrNull(recordingIndex)
-}
-
-data class PlaybackUiState(
-    val song: Song? = null,
-    val recordingIndex: Int = 0,
-    val queue: List<QueueTrack> = emptyList(),
-    val currentQueueIndex: Int = -1,
-    val queueTitle: String? = null,
-    val activePlaylistId: String? = null,
-    val isPlaying: Boolean = false,
-    val isEnded: Boolean = false,
-    val positionMs: Long = 0L,
-    val durationMs: Long = 0L,
-    val repeatMode: RepeatMode = RepeatMode.OFF,
-    val shuffleEnabled: Boolean = false,
-    val canSkipPrevious: Boolean = false,
-    val canSkipNext: Boolean = false,
-    val errorMessage: String? = null,
-) {
-    val currentRecording: Recording?
-        get() = song?.recordings?.getOrNull(recordingIndex)
-
-    val isQueueMode: Boolean
-        get() = queue.size > 1
-
-    val hasPreviousVersion: Boolean
-        get() = song != null && recordingIndex > 0
-
-    val hasNextVersion: Boolean
-        get() = song != null && recordingIndex < song.recordings.lastIndex
-}
-
-class AudioPlayerController(
+class Media3PlayerController(
     private val context: Context,
     private val scope: CoroutineScope,
     private val repository: CatalogRepository,
-) {
+) : AudioPlayerController {
     private val _state = MutableStateFlow(
         PlaybackUiState(
             repeatMode = repository.getRepeatMode().toRepeatMode(),
             shuffleEnabled = repository.getShuffleEnabled(),
         ),
     )
-    val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
+    override val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -151,11 +106,11 @@ class AudioPlayerController(
         connectToService()
     }
 
-    fun setOnPlaybackStartedListener(listener: () -> Unit) {
+    override fun setOnPlaybackStartedListener(listener: () -> Unit) {
         onPlaybackStartedCallback = listener
     }
 
-    fun updateCatalog(songs: List<Song>) {
+    override fun updateCatalog(songs: List<Song>) {
         songsById = songs.associateBy { it.id }
         syncFromController()
     }
@@ -195,7 +150,7 @@ class AudioPlayerController(
         }
     }
 
-    fun playSongVersion(song: Song, index: Int = 0) {
+    override fun playSongVersion(song: Song, index: Int) {
         val recording = song.recordings.getOrNull(index) ?: return
         onPlaybackStartedCallback?.invoke()
 
@@ -262,12 +217,12 @@ class AudioPlayerController(
         startTicker()
     }
 
-    fun playQueue(
+    override fun playQueue(
         tracks: List<QueueTrack>,
-        startIndex: Int = 0,
+        startIndex: Int,
         queueTitle: String?,
-        activePlaylistId: String? = null,
-        shuffle: Boolean = false,
+        activePlaylistId: String?,
+        shuffle: Boolean,
     ) {
         val valid = tracks.filter { it.recording != null }
         if (valid.isEmpty()) return
@@ -315,7 +270,7 @@ class AudioPlayerController(
         startTicker()
     }
 
-    fun playNext(song: Song, recordingIndex: Int = 0) {
+    override fun playNext(song: Song, recordingIndex: Int) {
         val safeIdx = recordingIndex.coerceIn(0, (song.recordings.size - 1).coerceAtLeast(0))
         if (song.recordings.getOrNull(safeIdx) == null) return
         onPlaybackStartedCallback?.invoke()
@@ -338,7 +293,7 @@ class AudioPlayerController(
         }
     }
 
-    fun addToQueue(song: Song, recordingIndex: Int = 0) {
+    override fun addToQueue(song: Song, recordingIndex: Int) {
         val safeIdx = recordingIndex.coerceIn(0, (song.recordings.size - 1).coerceAtLeast(0))
         if (song.recordings.getOrNull(safeIdx) == null) return
         onPlaybackStartedCallback?.invoke()
@@ -360,7 +315,7 @@ class AudioPlayerController(
         }
     }
 
-    fun jumpToQueueIndex(index: Int) {
+    override fun jumpToQueueIndex(index: Int) {
         onPlaybackStartedCallback?.invoke()
         withController { c ->
             if (index in 0 until c.mediaItemCount) {
@@ -371,7 +326,7 @@ class AudioPlayerController(
         }
     }
 
-    fun removeFromQueue(index: Int) {
+    override fun removeFromQueue(index: Int) {
         withController { c ->
             if (index !in 0 until c.mediaItemCount) return@withController
             if (c.mediaItemCount <= 1) {
@@ -382,7 +337,7 @@ class AudioPlayerController(
         }
     }
 
-    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+    override fun moveQueueItem(fromIndex: Int, toIndex: Int) {
         withController { c ->
             if (fromIndex in 0 until c.mediaItemCount &&
                 toIndex in 0 until c.mediaItemCount &&
@@ -393,7 +348,7 @@ class AudioPlayerController(
         }
     }
 
-    fun togglePlayPause() {
+    override fun togglePlayPause() {
         val current = _state.value
         if (current.song == null) return
         withController { c ->
@@ -413,7 +368,7 @@ class AudioPlayerController(
         }
     }
 
-    fun seekTo(positionMs: Long) {
+    override fun seekTo(positionMs: Long) {
         val dur = _state.value.durationMs
         val clamped = if (dur > 0L) positionMs.coerceIn(0L, dur) else positionMs.coerceAtLeast(0L)
         withController { c ->
@@ -422,7 +377,7 @@ class AudioPlayerController(
         _state.update { it.copy(positionMs = clamped, isEnded = false) }
     }
 
-    fun seekBy(deltaMs: Long) {
+    override fun seekBy(deltaMs: Long) {
         withController { c ->
             val dur = resolveDurationMs(c, _state.value.currentRecording)
             val target = (c.currentPosition + deltaMs).let {
@@ -433,7 +388,7 @@ class AudioPlayerController(
         }
     }
 
-    fun previousTrackOrVersion() {
+    override fun previousTrackOrVersion() {
         val s = _state.value
         if (s.isQueueMode) {
             withController { c ->
@@ -453,7 +408,7 @@ class AudioPlayerController(
         }
     }
 
-    fun nextTrackOrVersion() {
+    override fun nextTrackOrVersion() {
         val s = _state.value
         if (s.isQueueMode) {
             withController { c ->
@@ -469,11 +424,9 @@ class AudioPlayerController(
         }
     }
 
-    fun cycleRepeatMode(): RepeatMode {
-        val isQueue = _state.value.isQueueMode
-        val currentInt = _state.value.repeatMode.toPlayerRepeatMode()
-        val nextInt = PlaybackService.nextRepeatMode(currentInt, isQueue)
-        val nextMode = nextInt.toRepeatMode()
+    override fun cycleRepeatMode(): RepeatMode {
+        val nextMode = _state.value.repeatMode.next(_state.value.isQueueMode)
+        val nextInt = nextMode.toStoredInt()
         repository.saveRepeatMode(nextInt)
         withController { c ->
             c.repeatMode = nextInt
@@ -482,7 +435,7 @@ class AudioPlayerController(
         return nextMode
     }
 
-    fun toggleShuffle(): Boolean {
+    override fun toggleShuffle(): Boolean {
         val next = !_state.value.shuffleEnabled
         repository.saveShuffleEnabled(next)
         withController { c ->
@@ -492,7 +445,7 @@ class AudioPlayerController(
         return next
     }
 
-    fun stop() {
+    override fun stop() {
         stopTicker()
         withController { c ->
             c.stop()
@@ -664,7 +617,7 @@ class AudioPlayerController(
      * Csak a MediaController kapcsolatot bontjuk le — a háttérben futó PlaybackService
      * és az értesítési lejátszó widget zavartalanul tovább szól!
      */
-    fun release() {
+    override fun release() {
         stopTicker()
         controller?.removeListener(playerListener)
         controller = null
@@ -679,16 +632,4 @@ class AudioPlayerController(
         private const val EXTRA_QUEUE_TITLE = "selmec_queue_title"
         private const val EXTRA_PLAYLIST_ID = "selmec_playlist_id"
     }
-}
-
-fun Int.toRepeatMode(): RepeatMode = when (this) {
-    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
-    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
-    else -> RepeatMode.OFF
-}
-
-fun RepeatMode.toPlayerRepeatMode(): Int = when (this) {
-    RepeatMode.OFF -> Player.REPEAT_MODE_OFF
-    RepeatMode.ALL -> Player.REPEAT_MODE_ALL
-    RepeatMode.ONE -> Player.REPEAT_MODE_ONE
 }
