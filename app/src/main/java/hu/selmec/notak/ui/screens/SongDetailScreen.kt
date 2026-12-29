@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,10 +56,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,6 +84,7 @@ import hu.selmec.notak.ui.components.FullscreenSheetDialog
 import hu.selmec.notak.ui.components.MiniPlayerBar
 import hu.selmec.notak.ui.components.SheetMusicCard
 import hu.selmec.notak.ui.components.SongPlayerDock
+import kotlinx.coroutines.launch
 
 private enum class DetailTab { LYRICS, SHEETS, VERSIONS }
 
@@ -138,9 +143,18 @@ fun SongDetailScreen(
         }
     }
 
-    var selectedTabIndex by rememberSaveable(song.id) { mutableIntStateOf(0) }
-    val safeTabIndex = selectedTabIndex.coerceIn(0, (availableTabs.size - 1).coerceAtLeast(0))
-    val currentTab = availableTabs.getOrNull(safeTabIndex)
+    val pagerState = rememberPagerState(
+        initialPage = 0,
+        pageCount = { availableTabs.size.coerceAtLeast(1) },
+    )
+    val coroutineScope = rememberCoroutineScope()
+    val safeTabIndex = pagerState.currentPage.coerceIn(0, (availableTabs.size - 1).coerceAtLeast(0))
+
+    LaunchedEffect(song.id) {
+        if (pagerState.currentPage != 0) {
+            pagerState.scrollToPage(0)
+        }
+    }
 
     var selectedLyricsVersion by rememberSaveable(song.id) { mutableIntStateOf(0) }
     var fullscreenSheet by remember { mutableStateOf<SheetMusic?>(null) }
@@ -271,7 +285,9 @@ fun SongDetailScreen(
                         }
                         Tab(
                             selected = safeTabIndex == idx,
-                            onClick = { selectedTabIndex = idx },
+                            onClick = {
+                                coroutineScope.launch { pagerState.animateScrollToPage(idx) }
+                            },
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
@@ -292,40 +308,52 @@ fun SongDetailScreen(
                 }
             }
 
-            when (currentTab) {
-                DetailTab.LYRICS -> LyricsTabContent(
-                    song = song,
-                    selectedVersion = selectedLyricsVersion,
-                    onSelectVersion = { selectedLyricsVersion = it },
-                    fontSizeSp = lyricsFontSize,
-                    onChangeFontSize = onChangeFontSize,
-                    onJumpToSheets = if (song.hasSheets) {
-                        {
-                            val sheetsIdx = availableTabs.indexOf(DetailTab.SHEETS)
-                            if (sheetsIdx >= 0) selectedTabIndex = sheetsIdx
-                        }
-                    } else {
-                        null
-                    },
-                )
-
-                DetailTab.SHEETS -> SheetsTabContent(
-                    song = song,
-                    onOpenFullscreen = { fullscreenSheet = it },
-                )
-
-                DetailTab.VERSIONS -> VersionsTabContent(
-                    song = song,
-                    playback = playback,
-                    onPlayVersion = onPlayVersion,
-                    onAddVersionToPlaylist = onAddVersionToPlaylist,
-                )
-
-                null -> Box(
+            if (availableTabs.isEmpty()) {
+                Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Ehhez a tételhez nincs megjeleníthető tartalom.")
+                }
+            } else {
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = availableTabs.size > 1,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    when (availableTabs.getOrNull(page)) {
+                        DetailTab.LYRICS -> LyricsTabContent(
+                            song = song,
+                            selectedVersion = selectedLyricsVersion,
+                            onSelectVersion = { selectedLyricsVersion = it },
+                            fontSizeSp = lyricsFontSize,
+                            onChangeFontSize = onChangeFontSize,
+                            onJumpToSheets = if (song.hasSheets) {
+                                {
+                                    val sheetsIdx = availableTabs.indexOf(DetailTab.SHEETS)
+                                    if (sheetsIdx >= 0) {
+                                        coroutineScope.launch { pagerState.animateScrollToPage(sheetsIdx) }
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                        )
+
+                        DetailTab.SHEETS -> SheetsTabContent(
+                            song = song,
+                            onOpenFullscreen = { fullscreenSheet = it },
+                        )
+
+                        DetailTab.VERSIONS -> VersionsTabContent(
+                            song = song,
+                            playback = playback,
+                            onPlayVersion = onPlayVersion,
+                            onAddVersionToPlaylist = onAddVersionToPlaylist,
+                        )
+
+                        null -> Unit
+                    }
                 }
             }
         }

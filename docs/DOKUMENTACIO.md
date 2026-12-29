@@ -218,8 +218,12 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.8.0` (`versionCode 11`)**
+  - **Balra-jobbra lapozás (`HorizontalPager`):** ujjhúzással is váltható a főképernyőn a *Daloskönyv ↔ Listák* nézet, valamint a nótákon belül a *Szöveg ↔ Kotta ↔ Verziók* fülek.
+  - **Villanásmentes képernyőváltás:** a `NavHost` mögötti háttér és az ablak színe (`window_background`) is a világos/sötét témához igazodik, megszüntetve a nóták megnyitásakor jelentkező fehér villanást.
+  - **Letisztult szűrősáv:** a *Hanggal*, *Kottával* és *2+ verzió* szűrősorból eltávolítva a találatszámláló és a *Mind* gomb.
 - **`v1.7.5` (`versionCode 10`)**
-  - **Lejátszási listák (Playlistek) és lejátszási sor (Queue):** új *Listák* fül a főképernyőn saját listák létrehozásával, átnevezésével, törlésével, átrendezésével és nótánként választható felvétel-verzióval; gyors *Kedvencek* / *Összes hangos* lejátszás, szűrt lista egykattintásos lejátszása, *Következőnek* / *Sor végére* műveletek, keverés (*Shuffle*) és interaktív sor (`QueueBottomSheet`) listaként történő mentéssel.
+  - **Lejátszási listák (Playlistek) és lejátszási sor (Queue):** új *Listák* fül a főképernyőn saját listák létrehozásával, átnevezésével, törlésével, átrendezésével és nótánként választható felvétel-verzióval; gyors *Kedvencek* / *Összes hangos* lejátszás, *Következőnek* / *Sor végére* műveletek, keverés (*Shuffle*) és interaktív sor (`QueueBottomSheet`) listaként történő mentéssel.
   - **Értesítési és zárképernyős lejátszó widget:** Media3 `MediaSessionService` alapú háttérlejátszás `mediaPlayback` foreground szolgáltatással, natív értesítési és zárképernyős lejátszóval (alkalmazásikon, előadó/cím, tekerősáv, Előző / Lejátszás–Szünet / Következő, Ismétlés és Keverés gombok), valamint Android 13+ értesítési engedélykéréssel az első lejátszáskor.
   - **Loopolás (Ismétlés):** egyetlen dal (`1 dal ismétlése`) és teljes lejátszási lista (`Lista ismétlése` / `1 dal ismétlése`) ismétlése a lejátszóból, a lejátszási sorból és közvetlenül az értesítési widgetből is, megjegyzett állapottal.
 - **`v1.7.1` (`versionCode 9`)**

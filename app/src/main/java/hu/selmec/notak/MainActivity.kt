@@ -10,11 +10,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -29,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -156,7 +165,8 @@ private fun SelmeciNotakApp(
     }
 
     SelmeciNotakTheme(darkThemeOverride = darkPref) {
-        SystemBarsAppearanceEffect(isDark = isDark)
+        val bgColor = MaterialTheme.colorScheme.background
+        SystemBarsAppearanceEffect(isDark = isDark, backgroundColor = bgColor)
         val navController = rememberNavController()
 
         // Értesítési lejátszó widgetre koppintva nyissuk meg az épp szóló nótát
@@ -217,10 +227,18 @@ private fun SelmeciNotakApp(
             )
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgColor),
+        ) {
             NavHost(
                 navController = navController,
                 startDestination = "list",
+                enterTransition = { fadeIn(animationSpec = tween(160)) },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { fadeOut(animationSpec = tween(140)) },
             ) {
                 composable("list") {
                     SongListScreen(
@@ -246,7 +264,6 @@ private fun SelmeciNotakApp(
                         onAddSongToPlaylist = { song ->
                             addToPlaylistTarget = AddToPlaylistTarget(song, 0)
                         },
-                        onPlayFiltered = vm::playFilteredSongs,
                         onCreatePlaylist = { name ->
                             val created = vm.createPlaylist(name)
                             if (created != null) {
@@ -366,10 +383,11 @@ private fun SelmeciNotakApp(
 }
 
 @Composable
-private fun SystemBarsAppearanceEffect(isDark: Boolean) {
+private fun SystemBarsAppearanceEffect(isDark: Boolean, backgroundColor: Color) {
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? ComponentActivity)?.window ?: return@SideEffect
+        window.decorView.setBackgroundColor(backgroundColor.toArgb())
         WindowInsetsControllerCompat(window, view).apply {
             isAppearanceLightStatusBars = !isDark
             isAppearanceLightNavigationBars = !isDark

@@ -3,7 +3,6 @@ package hu.selmec.notak.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,10 +63,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +82,7 @@ import hu.selmec.notak.ui.CATEGORY_FAVORITES
 import hu.selmec.notak.ui.SongListUiState
 import hu.selmec.notak.ui.components.CreateOrRenamePlaylistDialog
 import hu.selmec.notak.ui.components.MiniPlayerBar
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +104,6 @@ fun SongListScreen(
     onOpenSong: (String) -> Unit,
     onQuickPlaySong: (Song) -> Unit,
     onAddSongToPlaylist: (Song) -> Unit,
-    onPlayFiltered: (shuffle: Boolean) -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onPlayPlaylist: (playlistId: String, shuffle: Boolean) -> Unit,
@@ -114,7 +113,8 @@ fun SongListScreen(
     onTogglePlayPause: () -> Unit,
     onStopPlayback: () -> Unit,
 ) {
-    var selectedHomeTab by rememberSaveable { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val coroutineScope = rememberCoroutineScope()
     var showCreatePlaylistDialog by remember { mutableStateOf(false) }
 
     if (showCreatePlaylistDialog) {
@@ -158,7 +158,7 @@ fun SongListScreen(
                     }
                 },
                 actions = {
-                    if (selectedHomeTab == 0) {
+                    if (pagerState.currentPage == 0) {
                         Surface(
                             onClick = onCycleSort,
                             shape = RoundedCornerShape(20.dp),
@@ -195,7 +195,7 @@ fun SongListScreen(
             )
         },
         floatingActionButton = {
-            if (selectedHomeTab == 1) {
+            if (pagerState.currentPage == 1) {
                 ExtendedFloatingActionButton(
                     onClick = { showCreatePlaylistDialog = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
@@ -221,13 +221,15 @@ fun SongListScreen(
                 .padding(innerPadding),
         ) {
             PrimaryTabRow(
-                selectedTabIndex = selectedHomeTab,
+                selectedTabIndex = pagerState.currentPage,
                 containerColor = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.primary,
             ) {
                 Tab(
-                    selected = selectedHomeTab == 0,
-                    onClick = { selectedHomeTab = 0 },
+                    selected = pagerState.currentPage == 0,
+                    onClick = {
+                        coroutineScope.launch { pagerState.animateScrollToPage(0) }
+                    },
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -241,8 +243,10 @@ fun SongListScreen(
                     },
                 )
                 Tab(
-                    selected = selectedHomeTab == 1,
-                    onClick = { selectedHomeTab = 1 },
+                    selected = pagerState.currentPage == 1,
+                    onClick = {
+                        coroutineScope.launch { pagerState.animateScrollToPage(1) }
+                    },
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -263,33 +267,37 @@ fun SongListScreen(
                 )
             }
 
-            if (selectedHomeTab == 0) {
-                CatalogTabContent(
-                    uiState = uiState,
-                    playback = playback,
-                    onQueryChange = onQueryChange,
-                    onSelectCategory = onSelectCategory,
-                    onToggleAudioFilter = onToggleAudioFilter,
-                    onToggleSheetFilter = onToggleSheetFilter,
-                    onToggleMultiVersionFilter = onToggleMultiVersionFilter,
-                    onToggleFavorite = onToggleFavorite,
-                    onOpenSong = onOpenSong,
-                    onQuickPlaySong = onQuickPlaySong,
-                    onAddSongToPlaylist = onAddSongToPlaylist,
-                    onPlayFiltered = onPlayFiltered,
-                )
-            } else {
-                PlaylistsTabContent(
-                    allSongs = allSongs,
-                    favorites = uiState.favorites,
-                    playlists = playlists,
-                    playback = playback,
-                    onCreatePlaylistClick = { showCreatePlaylistDialog = true },
-                    onOpenPlaylist = onOpenPlaylist,
-                    onPlayPlaylist = onPlayPlaylist,
-                    onPlayFavorites = onPlayFavorites,
-                    onPlayAllAudio = onPlayAllAudio,
-                )
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                if (page == 0) {
+                    CatalogTabContent(
+                        uiState = uiState,
+                        playback = playback,
+                        onQueryChange = onQueryChange,
+                        onSelectCategory = onSelectCategory,
+                        onToggleAudioFilter = onToggleAudioFilter,
+                        onToggleSheetFilter = onToggleSheetFilter,
+                        onToggleMultiVersionFilter = onToggleMultiVersionFilter,
+                        onToggleFavorite = onToggleFavorite,
+                        onOpenSong = onOpenSong,
+                        onQuickPlaySong = onQuickPlaySong,
+                        onAddSongToPlaylist = onAddSongToPlaylist,
+                    )
+                } else {
+                    PlaylistsTabContent(
+                        allSongs = allSongs,
+                        favorites = uiState.favorites,
+                        playlists = playlists,
+                        playback = playback,
+                        onCreatePlaylistClick = { showCreatePlaylistDialog = true },
+                        onOpenPlaylist = onOpenPlaylist,
+                        onPlayPlaylist = onPlayPlaylist,
+                        onPlayFavorites = onPlayFavorites,
+                        onPlayAllAudio = onPlayAllAudio,
+                    )
+                }
             }
         }
     }
@@ -308,12 +316,7 @@ private fun CatalogTabContent(
     onOpenSong: (String) -> Unit,
     onQuickPlaySong: (Song) -> Unit,
     onAddSongToPlaylist: (Song) -> Unit,
-    onPlayFiltered: (shuffle: Boolean) -> Unit,
 ) {
-    val playableFilteredCount = remember(uiState.filteredSongs) {
-        uiState.filteredSongs.count { it.hasRecordings }
-    }
-
     Column(modifier = Modifier.fillMaxSize()) {
         // Keresőmező
         OutlinedTextField(
@@ -386,70 +389,31 @@ private fun CatalogTabContent(
             }
         }
 
-        // Tartalomszűrők (Hanggal / Kottával / Több verzió) + Mindet lejátszás + találatszám
+        // Tartalomszűrők (Hanggal / Kottával / Több verzió)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                CompactTogglePill(
-                    selected = uiState.filter.onlyWithAudio,
-                    onClick = onToggleAudioFilter,
-                    icon = Icons.Filled.Headphones,
-                    label = "Hanggal",
-                )
-                CompactTogglePill(
-                    selected = uiState.filter.onlyWithSheets,
-                    onClick = onToggleSheetFilter,
-                    icon = Icons.AutoMirrored.Filled.QueueMusic,
-                    label = "Kottával",
-                )
-                CompactTogglePill(
-                    selected = uiState.filter.onlyMultiVersion,
-                    onClick = onToggleMultiVersionFilter,
-                    icon = Icons.Filled.LibraryMusic,
-                    label = "2+ verzió",
-                )
-                if (playableFilteredCount > 1) {
-                    Surface(
-                        onClick = { onPlayFiltered(false) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = "Szűrt lista lejátszása",
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                            Spacer(Modifier.width(2.dp))
-                            Text(
-                                text = "Mind",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-                    }
-                }
-            }
-            Text(
-                text = "${uiState.filteredSongs.size} db",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            CompactTogglePill(
+                selected = uiState.filter.onlyWithAudio,
+                onClick = onToggleAudioFilter,
+                icon = Icons.Filled.Headphones,
+                label = "Hanggal",
+            )
+            CompactTogglePill(
+                selected = uiState.filter.onlyWithSheets,
+                onClick = onToggleSheetFilter,
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                label = "Kottával",
+            )
+            CompactTogglePill(
+                selected = uiState.filter.onlyMultiVersion,
+                onClick = onToggleMultiVersionFilter,
+                icon = Icons.Filled.LibraryMusic,
+                label = "2+ verzió",
             )
         }
 
@@ -911,6 +875,7 @@ private fun CompactTogglePill(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
+                maxLines = 1,
             )
         }
     }

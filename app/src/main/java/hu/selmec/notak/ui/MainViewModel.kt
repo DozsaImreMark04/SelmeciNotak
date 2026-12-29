@@ -296,34 +296,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         emitMessage(if (enabled) "Keverés bekapcsolva" else "Keverés kikapcsolva")
     }
 
-    fun playFilteredSongs(shuffle: Boolean = false) {
-        val ui = listUiState.value
-        val playable = ui.filteredSongs.filter { it.hasRecordings }
-        if (playable.isEmpty()) {
-            emitMessage("Nincs lejátszható felvétel a szűrt listában.")
-            return
-        }
-        val title = when {
-            ui.filter.query.isNotBlank() -> "Keresés: „${ui.filter.query.trim()}”"
-            ui.filter.selectedCategory != CATEGORY_ALL -> ui.filter.selectedCategory
-            else -> "Daloskönyv"
-        }
-        val tracks = playable.map { song ->
-            QueueTrack(
-                queueId = UUID.randomUUID().toString(),
-                song = song,
-                recordingIndex = 0,
-            )
-        }
-        playerController.playQueue(
-            tracks = tracks,
-            startIndex = 0,
-            queueTitle = title,
-            activePlaylistId = null,
-            shuffle = shuffle,
-        )
-    }
-
     fun playFavorites(shuffle: Boolean = false) {
         val favIds = favorites.value
         val playable = _allSongs.value.filter { it.id in favIds && it.hasRecordings }
