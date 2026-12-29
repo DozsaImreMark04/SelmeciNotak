@@ -249,6 +249,11 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.9.0` (`versionCode 12`)**
+  - **Asztali változat Windowsra és Linuxra:** ugyanaz a daloskönyv telepítőként (`.exe`) és AppImage fájlként, kétpaneles elrendezéssel, hangerő-szabályzóval, billentyűparancsokkal és beépített frissítéssel.
+  - **Közös kód:** a felület és az adatréteg a `shared` modulba került, amelyet az Android- és az asztali alkalmazás is használ.
+  - **Kiadás GitHub Actions segítségével:** a kiadás közzététele után az APK és az asztali csomagok maguktól készülnek el, és a kiadáshoz csatolódnak.
+  - **Javítás:** a lejátszási sor nézetben keskeny kijelzőn már nem törik több sorba a *Leállítás* gomb felirata.
 - **`v1.8.0` (`versionCode 11`)**
   - **Balra-jobbra lapozás (`HorizontalPager`):** ujjhúzással is váltható a főképernyőn a *Daloskönyv ↔ Listák* nézet, valamint a nótákon belül a *Szöveg ↔ Kotta ↔ Verziók* fülek.
   - **Villanásmentes képernyőváltás:** a `NavHost` mögötti háttér és az ablak színe (`window_background`) is a világos/sötét témához igazodik, megszüntetve a nóták megnyitásakor jelentkező fehér villanást.

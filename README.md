@@ -34,7 +34,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 
 ## Gyors telepítés telefonra (APK)
 
-A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.8.0.apk`, ~116 MB).
+A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.9.0.apk`, ~116 MB).
 
 1. Töltsd le az `.apk` fájlt az Android telefonodra (Android 8.0 / API 26 vagy újabb szükséges).
 2. Nyisd meg a Fájlkezelőben, és engedélyezd az *Ismeretlen alkalmazások telepítése* opciót.
