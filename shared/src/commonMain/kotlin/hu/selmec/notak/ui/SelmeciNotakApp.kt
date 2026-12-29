@@ -51,11 +51,10 @@ import androidx.navigation.navArgument
 import androidx.savedstate.read
 import hu.selmec.notak.platform.AppPlatform
 import hu.selmec.notak.platform.LocalAppPlatform
-import hu.selmec.notak.player.PlaybackUiState
 import hu.selmec.notak.ui.components.AddToPlaylistSheet
 import hu.selmec.notak.ui.components.AddToPlaylistTarget
 import hu.selmec.notak.ui.components.AppUpdateDialog
-import hu.selmec.notak.ui.components.MiniPlayerBar
+import hu.selmec.notak.ui.components.DesktopPlayerBar
 import hu.selmec.notak.ui.components.QueueBottomSheet
 import hu.selmec.notak.ui.screens.PlaylistDetailScreen
 import hu.selmec.notak.ui.screens.SongDetailScreen
@@ -217,7 +216,7 @@ private fun AppContent(
             val openSong: (String) -> Unit = { songId -> navigateFromList("detail/$songId") }
             val openPlaylist: (String) -> Unit = { playlistId -> navigateFromList("playlist/$playlistId") }
 
-            val songList: @Composable (inListPane: Boolean) -> Unit = { inListPane ->
+            val songList: @Composable () -> Unit = {
                 SongListScreen(
                     uiState = listState,
                     allSongs = allSongs,
@@ -254,120 +253,132 @@ private fun AppContent(
                     onOpenQueue = { showQueueSheet = true },
                     onTogglePlayPause = vm.playerController::togglePlayPause,
                     onStopPlayback = vm.playerController::stop,
-                    showMiniPlayer = !inListPane,
+                    showMiniPlayer = !isDesktop,
                     searchFocusRequester = searchFocusRequester,
                 )
             }
 
-            Row(modifier = Modifier.fillMaxSize()) {
-                if (twoPane) {
-                    Box(modifier = Modifier.width(LIST_PANE_WIDTH).fillMaxHeight()) {
-                        songList(true)
-                    }
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-                NavHost(
-                    navController = navController,
-                    startDestination = "list",
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    enterTransition = { fadeIn(animationSpec = tween(160)) },
-                    exitTransition = { ExitTransition.None },
-                    popEnterTransition = { EnterTransition.None },
-                    popExitTransition = { fadeOut(animationSpec = tween(140)) },
-                ) {
-                    composable("list") {
-                        if (twoPane) {
-                            EmptyDetailPane(playback = playback, onOpenSong = openSong, onOpenQueue = { showQueueSheet = true }, vm = vm)
-                        } else {
-                            songList(false)
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    if (twoPane) {
+                        Box(modifier = Modifier.width(LIST_PANE_WIDTH).fillMaxHeight()) {
+                            songList()
                         }
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-
-                    composable(
-                        route = "playlist/{playlistId}",
-                        arguments = listOf(navArgument("playlistId") { type = NavType.StringType }),
-                    ) { entry ->
-                        val playlistId = entry.arguments?.read { getStringOrNull("playlistId") } ?: return@composable
-                        val playlist = playlists.firstOrNull { it.id == playlistId }
-                        if (playlist != null) {
-                            PlaylistDetailScreen(
-                                playlist = playlist,
-                                allSongs = allSongs,
-                                favorites = listState.favorites,
-                                playback = playback,
-                                onBack = { navController.popBackStack() },
-                                onRenamePlaylist = { newName -> vm.renamePlaylist(playlist.id, newName) },
-                                onDeletePlaylist = { vm.deletePlaylist(playlist.id) },
-                                onPlayPlaylist = { startIdx, shuffle ->
-                                    vm.playPlaylist(playlist.id, startIndex = startIdx, shuffle = shuffle)
-                                },
-                                onAddSong = { song, recIdx ->
-                                    vm.addSongToPlaylist(playlist.id, song, recIdx)
-                                },
-                                onRemoveEntry = { entryId ->
-                                    vm.removeEntryFromPlaylist(playlist.id, entryId)
-                                },
-                                onMoveEntry = { from, to ->
-                                    vm.movePlaylistEntry(playlist.id, from, to)
-                                },
-                                onUpdateEntryVersion = { entryId, recIdx ->
-                                    vm.updatePlaylistEntryVersion(playlist.id, entryId, recIdx)
-                                },
-                                onPlayNext = vm::playNextInQueue,
-                                onOpenSong = { songId ->
-                                    navController.navigate("detail/$songId")
-                                },
-                                onTogglePlayPause = vm.playerController::togglePlayPause,
-                                onOpenQueue = { showQueueSheet = true },
-                                onStopPlayback = vm.playerController::stop,
-                            )
+                    NavHost(
+                        navController = navController,
+                        startDestination = "list",
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        enterTransition = { fadeIn(animationSpec = tween(160)) },
+                        exitTransition = { ExitTransition.None },
+                        popEnterTransition = { EnterTransition.None },
+                        popExitTransition = { fadeOut(animationSpec = tween(140)) },
+                    ) {
+                        composable("list") {
+                            if (twoPane) {
+                                EmptyDetailPane()
+                            } else {
+                                songList()
+                            }
                         }
-                    }
 
-                    composable(
-                        route = "detail/{songId}",
-                        arguments = listOf(navArgument("songId") { type = NavType.StringType }),
-                    ) { entry ->
-                        val songId = entry.arguments?.read { getStringOrNull("songId") } ?: return@composable
-                        val song = allSongs.firstOrNull { it.id == songId } ?: vm.songById(songId)
+                        composable(
+                            route = "playlist/{playlistId}",
+                            arguments = listOf(navArgument("playlistId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val playlistId = entry.arguments?.read { getStringOrNull("playlistId") } ?: return@composable
+                            val playlist = playlists.firstOrNull { it.id == playlistId }
+                            if (playlist != null) {
+                                PlaylistDetailScreen(
+                                    playlist = playlist,
+                                    allSongs = allSongs,
+                                    favorites = listState.favorites,
+                                    playback = playback,
+                                    onBack = { navController.popBackStack() },
+                                    onRenamePlaylist = { newName -> vm.renamePlaylist(playlist.id, newName) },
+                                    onDeletePlaylist = { vm.deletePlaylist(playlist.id) },
+                                    onPlayPlaylist = { startIdx, shuffle ->
+                                        vm.playPlaylist(playlist.id, startIndex = startIdx, shuffle = shuffle)
+                                    },
+                                    onAddSong = { song, recIdx ->
+                                        vm.addSongToPlaylist(playlist.id, song, recIdx)
+                                    },
+                                    onRemoveEntry = { entryId ->
+                                        vm.removeEntryFromPlaylist(playlist.id, entryId)
+                                    },
+                                    onMoveEntry = { from, to ->
+                                        vm.movePlaylistEntry(playlist.id, from, to)
+                                    },
+                                    onUpdateEntryVersion = { entryId, recIdx ->
+                                        vm.updatePlaylistEntryVersion(playlist.id, entryId, recIdx)
+                                    },
+                                    onPlayNext = vm::playNextInQueue,
+                                    onOpenSong = { songId ->
+                                        navController.navigate("detail/$songId")
+                                    },
+                                    onTogglePlayPause = vm.playerController::togglePlayPause,
+                                    onOpenQueue = { showQueueSheet = true },
+                                    onStopPlayback = vm.playerController::stop,
+                                )
+                            }
+                        }
 
-                        // A dal részleteinél ébren tartható a képernyő nótázás közben
-                        keepScreenOnEffect(keepScreenOn)
+                        composable(
+                            route = "detail/{songId}",
+                            arguments = listOf(navArgument("songId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val songId = entry.arguments?.read { getStringOrNull("songId") } ?: return@composable
+                            val song = allSongs.firstOrNull { it.id == songId } ?: vm.songById(songId)
 
-                        if (song != null) {
-                            SongDetailScreen(
-                                song = song,
-                                playback = playback,
-                                isFavorite = song.id in listState.favorites,
-                                lyricsFontSize = lyricsFontSize,
-                                keepScreenOn = keepScreenOn,
-                                onBack = { navController.popBackStack() },
-                                onToggleFavorite = { vm.toggleFavorite(song.id) },
-                                onChangeFontSize = vm::changeLyricsFontSize,
-                                onToggleKeepScreenOn = vm::toggleKeepScreenOn,
-                                onPlayVersion = { idx -> vm.playSong(song, idx) },
-                                onAddVersionToPlaylist = { idx ->
-                                    addToPlaylistTarget = AddToPlaylistTarget(song, idx)
-                                },
-                                onTogglePlayPause = vm.playerController::togglePlayPause,
-                                onSeekTo = vm.playerController::seekTo,
-                                onSeekBy = vm.playerController::seekBy,
-                                onPreviousTrack = vm.playerController::previousTrackOrVersion,
-                                onNextTrack = vm.playerController::nextTrackOrVersion,
-                                onCycleRepeat = vm::cycleRepeatMode,
-                                onToggleShuffle = vm::toggleShuffle,
-                                onOpenQueue = { showQueueSheet = true },
-                                onStopPlayback = vm.playerController::stop,
-                                onOpenPlayingSong = { playingId ->
-                                    if (playingId != song.id) {
-                                        navController.navigate("detail/$playingId") {
-                                            launchSingleTop = true
+                            // A dal részleteinél ébren tartható a képernyő nótázás közben
+                            keepScreenOnEffect(keepScreenOn)
+
+                            if (song != null) {
+                                SongDetailScreen(
+                                    song = song,
+                                    playback = playback,
+                                    isFavorite = song.id in listState.favorites,
+                                    lyricsFontSize = lyricsFontSize,
+                                    keepScreenOn = keepScreenOn,
+                                    onBack = { navController.popBackStack() },
+                                    onToggleFavorite = { vm.toggleFavorite(song.id) },
+                                    onChangeFontSize = vm::changeLyricsFontSize,
+                                    onToggleKeepScreenOn = vm::toggleKeepScreenOn,
+                                    onPlayVersion = { idx -> vm.playSong(song, idx) },
+                                    onAddVersionToPlaylist = { idx ->
+                                        addToPlaylistTarget = AddToPlaylistTarget(song, idx)
+                                    },
+                                    onTogglePlayPause = vm.playerController::togglePlayPause,
+                                    onSeekTo = vm.playerController::seekTo,
+                                    onSeekBy = vm.playerController::seekBy,
+                                    onPreviousTrack = vm.playerController::previousTrackOrVersion,
+                                    onNextTrack = vm.playerController::nextTrackOrVersion,
+                                    onCycleRepeat = vm::cycleRepeatMode,
+                                    onToggleShuffle = vm::toggleShuffle,
+                                    onOpenQueue = { showQueueSheet = true },
+                                    onStopPlayback = vm.playerController::stop,
+                                    onOpenPlayingSong = { playingId ->
+                                        if (playingId != song.id) {
+                                            navController.navigate("detail/$playingId") {
+                                                launchSingleTop = true
+                                            }
                                         }
-                                    }
-                                },
-                            )
+                                    },
+                                )
+                            }
                         }
                     }
+                }
+                if (isDesktop) {
+                    DesktopPlayerBar(
+                        playback = playback,
+                        player = vm.playerController,
+                        onOpenSong = openSong,
+                        onOpenQueue = { showQueueSheet = true },
+                        onCycleRepeat = vm::cycleRepeatMode,
+                        onToggleShuffle = vm::toggleShuffle,
+                    )
                 }
             }
 
@@ -384,37 +395,23 @@ private fun AppContent(
 
 /** Right pane of the two-pane layout while no song or playlist is open. */
 @Composable
-private fun EmptyDetailPane(
-    playback: PlaybackUiState,
-    onOpenSong: (String) -> Unit,
-    onOpenQueue: () -> Unit,
-    vm: MainViewModel,
-) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(56.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "Válassz egy nótát a listából",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        MiniPlayerBar(
-            playback = playback,
-            onOpenSong = onOpenSong,
-            onOpenQueue = onOpenQueue,
-            onTogglePlayPause = vm.playerController::togglePlayPause,
-            onStop = vm.playerController::stop,
+private fun EmptyDetailPane() {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.size(56.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "Válassz egy nótát a listából",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

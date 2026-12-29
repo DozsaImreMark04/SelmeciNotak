@@ -47,6 +47,8 @@ internal class DesktopPlayerController(
         },
     )
 
+    override val volume = DesktopVolume(repository) { engine.gain = it }
+
     private var loadId = 0L
     private var loaded = false
     private var isPlaying = false

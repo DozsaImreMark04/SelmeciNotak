@@ -72,6 +72,15 @@ class OpusTrackReaderTest {
     }
 
     @Test
+    fun `gain scales samples and keeps their sign`() {
+        val pcm = byteArrayOf(0x10, 0x27, 0xF0.toByte(), 0xD8.toByte()) // 10000, -10000
+        applyGain(pcm, 0.5f)
+        assertContentEquals(intArrayOf(5000, -5000), samples(pcm))
+        applyGain(pcm, 0f)
+        assertContentEquals(intArrayOf(0, 0), samples(pcm))
+    }
+
+    @Test
     fun `rejects files that are not Ogg Opus`() {
         assertFailsWith<IOException> { OggOpusFile.parse(ByteArray(100)) }
         assertFailsWith<IOException> { OggOpusFile.parse(ByteArray(0)) }

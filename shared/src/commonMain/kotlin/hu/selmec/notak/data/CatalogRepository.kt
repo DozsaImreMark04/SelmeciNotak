@@ -75,6 +75,12 @@ class CatalogRepository(
         prefs.put(KEY_REPEAT_MODE to mode)
     }
 
+    fun getVolume(): Float = prefs.getFloat(KEY_VOLUME, 1f).coerceIn(0f, 1f)
+
+    fun saveVolume(level: Float) {
+        prefs.put(KEY_VOLUME to level)
+    }
+
     fun getShuffleEnabled(): Boolean = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
 
     fun saveShuffleEnabled(enabled: Boolean) {
@@ -90,6 +96,7 @@ class CatalogRepository(
         private const val KEY_DISMISSED_UPDATE_AT_MS = "dismissed_update_at_ms"
         private const val KEY_PLAYLISTS_JSON = "user_playlists_json"
         private const val KEY_REPEAT_MODE = "repeat_mode"
+        private const val KEY_VOLUME = "volume"
         private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
     }
 }

@@ -38,6 +38,10 @@ internal class PlaybackEngine(
     var positionMs: Long = 0L
         private set
 
+    /** Sample multiplier, 0 to 1. Heard after the line buffer runs out, so within 200 ms. */
+    @Volatile
+    var gain: Float = 1f
+
     @Volatile
     private var loadedDuration: Pair<Long, Long>? = null
 
@@ -134,6 +138,7 @@ internal class PlaybackEngine(
             if (chunk == null) {
                 fullyWritten = true
             } else {
+                applyGain(chunk, gain)
                 currentLine.write(chunk, 0, chunk.size)
                 writtenSamples += chunk.size / BYTES_PER_FRAME
             }
@@ -173,5 +178,16 @@ internal class PlaybackEngine(
             val format = AudioFormat(SAMPLE_RATE.toFloat(), 16, CHANNELS, true, false)
             return AudioSystem.getSourceDataLine(format).apply { open(format, LINE_BUFFER_BYTES) }
         }
+    }
+}
+
+/** Scales little-endian 16-bit samples in place. */
+internal fun applyGain(pcm: ByteArray, gain: Float) {
+    if (gain >= 1f) return
+    for (i in pcm.indices step 2) {
+        val sample = (pcm[i].toInt() and 0xFF) or (pcm[i + 1].toInt() shl 8)
+        val scaled = (sample * gain).toInt()
+        pcm[i] = scaled.toByte()
+        pcm[i + 1] = (scaled shr 8).toByte()
     }
 }

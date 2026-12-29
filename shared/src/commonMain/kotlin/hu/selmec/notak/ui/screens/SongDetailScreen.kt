@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,6 +87,7 @@ import hu.selmec.notak.ui.components.FullscreenSheetDialog
 import hu.selmec.notak.ui.components.MiniPlayerBar
 import hu.selmec.notak.ui.components.SheetMusicCard
 import hu.selmec.notak.ui.components.SongPlayerDock
+import hu.selmec.notak.ui.components.VersionChips
 import kotlinx.coroutines.launch
 
 private enum class DetailTab { LYRICS, SHEETS, LYRICS_AND_SHEETS, VERSIONS }
@@ -185,7 +187,20 @@ fun SongDetailScreen(
                 },
                 actions = {
                     if (song.hasRecordings) {
-                        val activeRecIdx = if (playback.song?.id == song.id) playback.recordingIndex else 0
+                        val isActive = playback.song?.id == song.id
+                        val activeRecIdx = if (isActive) playback.recordingIndex else 0
+                        if (isDesktop) {
+                            val isPlaying = isActive && playback.isPlaying
+                            FilledTonalButton(onClick = { onPlayVersion(activeRecIdx) }) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (isPlaying) "Szünet" else "Lejátszás")
+                            }
+                        }
                         IconButton(onClick = { onAddVersionToPlaylist(activeRecIdx) }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
@@ -226,7 +241,9 @@ fun SongDetailScreen(
             )
         },
         bottomBar = {
-            if (song.hasRecordings) {
+            if (isDesktop) {
+                // The window has one player bar for every screen
+            } else if (song.hasRecordings) {
                 SongPlayerDock(
                     song = song,
                     playback = playback,
@@ -286,6 +303,9 @@ fun SongDetailScreen(
             Column(
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (isDesktop && song.recordings.size > 1) {
+                    VersionChips(song = song, playback = playback, onPlayVersion = onPlayVersion)
+                }
                 if (availableTabs.size > 1) {
                     PrimaryTabRow(
                         selectedTabIndex = safeTabIndex,

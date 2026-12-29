@@ -65,6 +65,7 @@ import hu.selmec.notak.data.PlaylistEntry
 import hu.selmec.notak.data.Song
 import hu.selmec.notak.data.UserPlaylist
 import hu.selmec.notak.data.formatDurationSeconds
+import hu.selmec.notak.platform.LocalAppPlatform
 import hu.selmec.notak.player.PlaybackUiState
 import hu.selmec.notak.ui.components.AddSongsToPlaylistDialog
 import hu.selmec.notak.ui.components.CreateOrRenamePlaylistDialog
@@ -225,13 +226,15 @@ fun PlaylistDetailScreen(
             )
         },
         bottomBar = {
-            MiniPlayerBar(
-                playback = playback,
-                onOpenSong = onOpenSong,
-                onOpenQueue = onOpenQueue,
-                onTogglePlayPause = onTogglePlayPause,
-                onStop = onStopPlayback,
-            )
+            if (!LocalAppPlatform.current.isDesktop) {
+                MiniPlayerBar(
+                    playback = playback,
+                    onOpenSong = onOpenSong,
+                    onOpenQueue = onOpenQueue,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onStop = onStopPlayback,
+                )
+            }
         },
     ) { innerPadding ->
         Column(

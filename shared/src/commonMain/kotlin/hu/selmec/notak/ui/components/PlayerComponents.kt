@@ -211,6 +211,61 @@ fun MiniPlayerBar(
 }
 
 @Composable
+fun VersionChips(
+    song: Song,
+    playback: PlaybackUiState,
+    onPlayVersion: (Int) -> Unit,
+) {
+    val isThisSongActive = playback.song?.id == song.id
+    val labelCounts = remember(song.id) {
+        song.recordings.groupingBy { it.shortLabel }.eachCount()
+    }
+    val versionRowState = rememberLazyListState()
+    LazyRow(
+        state = versionRowState,
+        modifier = Modifier.scrollRowWithWheel(versionRowState),
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        itemsIndexed(song.recordings) { index, rec ->
+            val selected = isThisSongActive && index == playback.recordingIndex
+            val chipName = if ((labelCounts[rec.shortLabel] ?: 0) > 1) {
+                rec.title
+            } else {
+                rec.shortLabel
+            }
+            FilterChip(
+                selected = selected,
+                onClick = { onPlayVersion(index) },
+                label = {
+                    Text(
+                        text = "$chipName (${rec.durationText})",
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                },
+                leadingIcon = if (selected && playback.isPlaying) {
+                    {
+                        Icon(
+                            imageVector = Icons.Filled.GraphicEq,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                } else {
+                    null
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
 fun SongPlayerDock(
     song: Song,
     playback: PlaybackUiState,
@@ -299,52 +354,7 @@ fun SongPlayerDock(
 
             // Verzió-választó chipek, ha több felvétel van ehhez a nótához
             if (song.recordings.size > 1) {
-                val labelCounts = remember(song.id) {
-                    song.recordings.groupingBy { it.shortLabel }.eachCount()
-                }
-                val versionRowState = rememberLazyListState()
-                LazyRow(
-                    state = versionRowState,
-                    modifier = Modifier.scrollRowWithWheel(versionRowState),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    itemsIndexed(song.recordings) { index, rec ->
-                        val selected = isThisSongActive && index == playback.recordingIndex
-                        val chipName = if ((labelCounts[rec.shortLabel] ?: 0) > 1) {
-                            rec.title
-                        } else {
-                            rec.shortLabel
-                        }
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onPlayVersion(index) },
-                            label = {
-                                Text(
-                                    text = "$chipName (${rec.durationText})",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                )
-                            },
-                            leadingIcon = if (selected && playback.isPlaying) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Filled.GraphicEq,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                        )
-                    }
-                }
+                VersionChips(song = song, playback = playback, onPlayVersion = onPlayVersion)
                 Spacer(Modifier.height(4.dp))
             }
 
