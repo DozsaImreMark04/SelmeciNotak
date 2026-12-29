@@ -22,7 +22,7 @@ egységes, gyorsan kereshető, nótázás közben is kényelmesen olvasható fel
 | Hangfelvétellel rendelkező nóták | **196** (minden kottás nótához van hang!) |
 | Egyedi hangfelvételek száma | **453** (~11,3 óra, 24 kbps VBR mono Opus) |
 | Beágyazott assets összmérete | ~113,1 MB (hang: 109,3 MB, WebP kották: 3,2 MB, JSON: 0,7 MB) |
-| Release APK mérete (R8 minifikált) | **~115 MB** (`minSdk 26`, Android 8.0+) |
+| Release APK mérete (R8 minifikált) | **~116 MB** (`minSdk 26`, Android 8.0+) |
 
 ---
 
@@ -82,21 +82,25 @@ SelmeciNotak/
         │   └── kotta/*.webp               # 113 db WebP kottakép
         ├── res/                           # Adaptív ikon, témák, erőforrások
         └── java/hu/selmec/notak/
-            ├── MainActivity.kt            # Belépési pont, NavHost, KeepScreenOn, SystemBars
+            ├── MainActivity.kt            # Belépési pont, NavHost, KeepScreenOn, értesítési engedély
             ├── data/
             │   ├── SongModels.kt          # Katalógus adatmodellek, keresés-normalizálás
-            │   ├── CatalogRepository.kt   # JSON betöltés + SharedPreferences mentés
+            │   ├── PlaylistModels.kt      # Lejátszási lista adatmodellek (JSON szerializáció)
+            │   ├── CatalogRepository.kt   # JSON betöltés + SharedPreferences (listák, kedvencek, loop)
             │   └── AppUpdater.kt          # GitHub Release frissítés-ellenőrző és APK letöltő
             ├── player/
-            │   └── AudioPlayerController.kt # Media3 ExoPlayer vezérlés + StateFlow
+            │   ├── PlaybackService.kt     # Media3 MediaSessionService (háttérlejátszás, notification widget)
+            │   └── AudioPlayerController.kt # MediaController kliens, sor (queue), loop és keverés
             └── ui/
-                ├── MainViewModel.kt       # Szűrés, rendezés, kedvencek, frissítés, beállítások
+                ├── MainViewModel.kt       # Szűrés, rendezés, kedvencek, listák, frissítés, beállítások
                 ├── theme/Theme.kt         # Daloskönyv (világos) & Bányalámpa (sötét) téma
                 ├── components/
                 │   ├── PlayerComponents.kt # MiniPlayerBar, SongPlayerDock, kottanézegető
+                │   ├── PlaylistComponents.kt # Listához adás, sor (QueueBottomSheet), dialógusok
                 │   └── UpdateComponents.kt # Felugró frissítési ablak (letöltés és telepítés)
                 └── screens/
-                    ├── SongListScreen.kt  # Főlista, kereső, kategória- és tartalomszűrők
+                    ├── SongListScreen.kt  # Daloskönyv és Listák fülek, kereső, szűrők
+                    ├── PlaylistDetailScreen.kt # Lejátszási lista szerkesztése, átrendezése és indítása
                     └── SongDetailScreen.kt # Szöveg, Kotta és Verziók fülek
 ```
 
@@ -108,21 +112,22 @@ Az alkalmazás **egy-Activity-s Jetpack Compose + MVVM** felépítést követ:
 
 1. **Adatréteg (`data/`)**:
    - `CatalogRepository` a `Dispatchers.IO` szálon olvassa be és deszerializálja az `assets/catalog.json` fájlt `kotlinx.serialization` segítségével.
-   - A felhasználói beállítások (kedvencek listája, világos/sötét téma, dalszöveg betűmérete, képernyő ébren tartása) `SharedPreferences`-ben (`selmeci_notak_prefs`) tárolódnak.
+   - A felhasználói beállítások (kedvencek listája, saját lejátszási listák JSON-ként, ismétlési és keverési mód, világos/sötét téma, dalszöveg betűmérete, képernyő ébren tartása) `SharedPreferences`-ben (`selmeci_notak_prefs`) tárolódnak.
    - A `SongModels.kt` tartalmazza a `normalizeForSearch()` függvényt, amely ékezet- és írásjelmentes keresést biztosít a magyar ékezetes szövegekre.
 
 2. **Állapotkezelés (`ui/MainViewModel.kt`)**:
    - Egyetlen `AndroidViewModel` tartja kézben a betöltött dalokat, szűrőállapotokat (`FilterState`), rendezési módot (`SortMode`), kedvenceket és témabeállításokat.
    - A szűrt dalok listája reaktívan, `combine(...)` + `stateIn(...)` (`StateFlow<SongListUiState>`) segítségével frissül.
 
-3. **Hanglejátszás (`player/AudioPlayerController.kt`)**:
-   - **AndroidX Media3 ExoPlayer** (`1.11.2`) végzi az `asset:///audio/<id>.ogg` fájlok dekódolását és lejátszását.
-   - Az APK csomagolásnál az `app/build.gradle.kts`-ben be van állítva az `androidResources { noCompress += listOf("ogg") }`, így az Opus fájlok tömörítetlenül (`STORE`) kerülnek az APK-ba, ami gyorsabb indítást és pontosabb tekerést (seek) tesz lehetővé felesleges ZIP-kibontási terhelés nélkül.
+3. **Hanglejátszás és háttérszolgáltatás (`player/PlaybackService.kt`, `player/AudioPlayerController.kt`)**:
+   - **AndroidX Media3 ExoPlayer + MediaSessionService** (`1.11.2`) végzi az `asset:///audio/<id>.ogg` fájlok dekódolását, lejátszását, a lejátszási sor (`queue`), az ismétlés (`REPEAT_MODE_OFF` / `REPEAT_MODE_ALL` / `REPEAT_MODE_ONE`) és a keverés (`shuffleModeEnabled`) kezelését háttérben futó `mediaPlayback` foreground szolgáltatásként.
+   - A `MediaSession` automatikusan biztosítja az Android értesítési és zárképernyős lejátszó widgetet (ikonnal, metaadatokkal, tekerősávval, Előző / Lejátszás–Szünet / Következő, valamint egyéni Ismétlés és Keverés gombokkal). Az értesítésre koppintva az alkalmazás közvetlenül az épp szóló nótára ugrik.
+   - Az `AudioPlayerController` `MediaController`-en keresztül csatlakozik a `PlaybackService`-hez, és `StateFlow<PlaybackUiState>` segítségével frissíti a `SongPlayerDock`, a `MiniPlayerBar` és a `QueueBottomSheet` felületet.
+   - Az APK csomagolásnál az `app/build.gradle.kts`-ben be van állítva az `androidResources { noCompress += listOf("ogg", "webp") }`, így az Opus fájlok tömörítetlenül (`STORE`) kerülnek az APK-ba, ami gyorsabb indítást és pontosabb tekerést (seek) tesz lehetővé felesleges ZIP-kibontási terhelés nélkül.
    - A puffer-kiürülés és recsegés elkerülésére a `DefaultRenderersFactory` egyedi `DefaultAudioSink`-ot és megnövelt `DefaultAudioTrackBufferSizeProvider`-t használ (**1,5–3 másodperces PCM puffer**, `pcmBufferMultiplicationFactor = 8`), valamint `DefaultLoadControl`-t (15–30 mp előtöltéssel) és automatikus audio focus kezelést (`USAGE_MEDIA`, `CONTENT_TYPE_MUSIC`, `handleAudioBecomingNoisy = true`).
-   - A lejátszási állapot (`PlaybackUiState`) `StateFlow`-n keresztül frissíti mind a részletoldali `SongPlayerDock`-ot, mind a főlista alján megjelenő `MiniPlayerBar`-t.
 
 4. **Felület és navigáció (`MainActivity.kt`, `ui/screens/`, `ui/components/`)**:
-   - Két fő útvonal (`NavHost`): `"list"` (`SongListScreen`) és `"detail/{songId}"` (`SongDetailScreen`).
+   - Három fő útvonal (`NavHost`): `"list"` (`SongListScreen` – *Daloskönyv* és *Listák* fülekkel), `"playlist/{playlistId}"` (`PlaylistDetailScreen`) és `"detail/{songId}"` (`SongDetailScreen`).
    - A `SongDetailScreen` csak az adott nótához ténylegesen elérhető füleket jeleníti meg (`Szöveg`, `Kotta`, `Verziók`). Ha egy nótához több szövegváltozat vagy forrás tartozik (pl. *Dal az Elnökhöz* 1–3. változata, *Nóták 2023* és *Kollegalitás* változatok), a `Szöveg` fül tetején a **Szövegváltozatok** választóval közvetlenül váltható az összes verzió.
    - A kottaképek (`GIF`/`JPG`) aszinkron módon (`Dispatchers.IO`) töltődnek be `BitmapFactory`-val, és egy dedikált teljes képernyős dialógusban (`FullscreenSheetDialog`) 100%–450% között szabadon nagyíthatók és mozgathatók.
    - A `KeepScreenOnEffect` a részletoldalon aktívan tartja a kijelzőt (`FLAG_KEEP_SCREEN_ON`), amíg a felhasználó ki nem kapcsolja a felső sávban.
@@ -213,6 +218,10 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.7.5` (`versionCode 10`)**
+  - **Lejátszási listák (Playlistek) és lejátszási sor (Queue):** új *Listák* fül a főképernyőn saját listák létrehozásával, átnevezésével, törlésével, átrendezésével és nótánként választható felvétel-verzióval; gyors *Kedvencek* / *Összes hangos* lejátszás, szűrt lista egykattintásos lejátszása, *Következőnek* / *Sor végére* műveletek, keverés (*Shuffle*) és interaktív sor (`QueueBottomSheet`) listaként történő mentéssel.
+  - **Értesítési és zárképernyős lejátszó widget:** Media3 `MediaSessionService` alapú háttérlejátszás `mediaPlayback` foreground szolgáltatással, natív értesítési és zárképernyős lejátszóval (alkalmazásikon, előadó/cím, tekerősáv, Előző / Lejátszás–Szünet / Következő, Ismétlés és Keverés gombok), valamint Android 13+ értesítési engedélykéréssel az első lejátszáskor.
+  - **Loopolás (Ismétlés):** egyetlen dal (`1 dal ismétlése`) és teljes lejátszási lista (`Lista ismétlése` / `1 dal ismétlése`) ismétlése a lejátszóból, a lejátszási sorból és közvetlenül az értesítési widgetből is, megjegyzett állapottal.
 - **`v1.7.1` (`versionCode 9`)**
   - **Fejléc javítása és letisztult frissítési felület:** eltávolítva a felső sávból a manuális frissítés gomb (amely összenyomta a fejlécet) és a lista feletti értesítő sáv. Mostantól ha nincs új verzió, semmi nem jelenik meg; új kiadás esetén automatikusan egy kis felugró ablak jelzi a frissítést (a *Később* gomb 12 órára elhalasztja).
 - **`v1.7.0` (`versionCode 8`)**

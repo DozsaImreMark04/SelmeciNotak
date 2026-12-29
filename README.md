@@ -24,6 +24,9 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 - **Több szövegverzió egy helyen:** A több szövegváltozattal vagy forrással rendelkező nótáknál (pl. *Dal az Elnökhöz* 1–3. változat, *A vén kaszás*, *Adná az ég*, *Elázott holmit szállított…*, *Hű cimborák együtt ülünk…*, *Flandorffer utca*) közvetlenül a `Szöveg` fülön, a **Szövegváltozatok** választóval válthatsz az összes elérhető változat között.
 - **Egységes, hangos hangzás:** Minden felvétel 2-menetes EBU R128 hangerő-normalizálással (`-12 LUFS`, `-1.0 dBTP` csúcskorlátozással) van konvertálva, így a korábban halk felvételek is tisztán, hangosan és torzításmentesen szólnak.
 - **Olvasóbarát szövegnézet:** Állítható betűméret (`A−` / `A+`), kijelölhető szöveg, egységes szólam- és refrén-kiemelés (`Szóló:`, `Kar:`, `Ref.:`, `Ref.`, `Másik fordítás:`), szövegforrás-váltó (*Nóták 2023* / *Kollegalitás*), valamint *Háttér és történet* kártya szómagyarázatokkal.
+- **Lejátszási listák és lejátszási sor (Queue):** Saját lejátszási listák létrehozása, átnevezése, átrendezése és felvétel-verzió választás nótánként; gyors *Kedvencek* és *Összes hangos* lejátszás, a szűrt lista egykattintásos elindítása, valamint interaktív lejátszási sor (*Következőnek* / *Sor végére*, mentés listaként) és **keverés (Shuffle)**.
+- **Értesítési és zárképernyős lejátszó widget:** Media3 `MediaSessionService` alapú háttérlejátszás – kikapcsolt képernyővel is tovább szól a nóta vagy a lejátszási lista, az értesítési sávban és zárképernyőn megjelenő vezérlőkkel (Előző / Lejátszás–Szünet / Következő / Ismétlés / Keverés + tekerősáv).
+- **Loopolás (Ismétlés):** Egyetlen nóta (`1 dal ismétlése`) és teljes lejátszási lista (`Lista ismétlése` / `1 dal ismétlése`) végtelen ismétlése – a lejátszó sávból, a sor nézetből és közvetlenül az értesítési widgetből is kapcsolható.
 - **Két téma + képernyő ébren tartása:** Meleg pergamen világos téma (*Daloskönyv*) és esti sötét téma (*Bányalámpa*), valamint bekapcsolható képernyő-ébrentartás nótázás közben.
 - **Automatikus frissítés-ellenőrző:** Ha van internetkapcsolat és elérhető újabb GitHub kiadás, egy kis felugró ablak jelzi a frissítést, ahonnan egy koppintással letölthető és telepíthető az új APK – ha nincs frissítés vagy nincs internet, teljesen láthatatlan és 100%-ban offline működik.
 
@@ -31,7 +34,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 
 ## Gyors telepítés telefonra (APK)
 
-A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.7.1.apk`, ~115 MB).
+A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.7.5.apk`, ~116 MB).
 
 1. Töltsd le az `.apk` fájlt az Android telefonodra (Android 8.0 / API 26 vagy újabb szükséges).
 2. Nyisd meg a Fájlkezelőben, és engedélyezd az *Ismeretlen alkalmazások telepítése* opciót.
@@ -74,7 +77,7 @@ A teljes műszaki és felhasználói dokumentáció (architektúra, adatmodell, 
 ## Technológiák
 
 - **Kotlin** + **Jetpack Compose** (Material 3)
-- **AndroidX Media3 ExoPlayer** (`1.11.2`) – megnövelt PCM `AudioTrack` pufferrel
+- **AndroidX Media3 ExoPlayer & MediaSession** (`1.11.2`) – háttérlejátszás, értesítési lejátszó widget és megnövelt PCM `AudioTrack` puffer
 - **Navigation Compose** & **ViewModel / StateFlow**
 - **Kotlinx Serialization** – JSON katalógus feldolgozás
 - **Python 3** (`PyMuPDF`, `imageio-ffmpeg`) – daloskönyv-kinyerő, kotta-összerendelő és Opus konvertáló pipeline

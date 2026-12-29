@@ -56,6 +56,33 @@ class CatalogRepository(private val context: Context) {
             .apply()
     }
 
+    fun getPlaylists(): List<UserPlaylist> {
+        val raw = prefs.getString(KEY_PLAYLISTS_JSON, null) ?: return emptyList()
+        return runCatching {
+            json.decodeFromString<PlaylistsStorage>(raw).playlists
+        }.getOrDefault(emptyList())
+    }
+
+    fun savePlaylists(playlists: List<UserPlaylist>) {
+        val encoded = json.encodeToString(
+            PlaylistsStorage.serializer(),
+            PlaylistsStorage(version = 1, playlists = playlists),
+        )
+        prefs.edit().putString(KEY_PLAYLISTS_JSON, encoded).apply()
+    }
+
+    fun getRepeatMode(): Int = prefs.getInt(KEY_REPEAT_MODE, 0)
+
+    fun saveRepeatMode(mode: Int) {
+        prefs.edit().putInt(KEY_REPEAT_MODE, mode).apply()
+    }
+
+    fun getShuffleEnabled(): Boolean = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
+
+    fun saveShuffleEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHUFFLE_ENABLED, enabled).apply()
+    }
+
     companion object {
         private const val KEY_FAVORITES = "favorites"
         private const val KEY_DARK_THEME = "dark_theme"
@@ -63,5 +90,8 @@ class CatalogRepository(private val context: Context) {
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         private const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
         private const val KEY_DISMISSED_UPDATE_AT_MS = "dismissed_update_at_ms"
+        private const val KEY_PLAYLISTS_JSON = "user_playlists_json"
+        private const val KEY_REPEAT_MODE = "repeat_mode"
+        private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
@@ -117,11 +118,15 @@ fun SongDetailScreen(
     onChangeFontSize: (Float) -> Unit,
     onToggleKeepScreenOn: () -> Unit,
     onPlayVersion: (Int) -> Unit,
+    onAddVersionToPlaylist: (Int) -> Unit,
     onTogglePlayPause: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onSeekBy: (Long) -> Unit,
-    onPreviousVersion: () -> Unit,
-    onNextVersion: () -> Unit,
+    onPreviousTrack: () -> Unit,
+    onNextTrack: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onOpenQueue: () -> Unit,
     onStopPlayback: () -> Unit,
     onOpenPlayingSong: (String) -> Unit,
 ) {
@@ -181,6 +186,16 @@ fun SongDetailScreen(
                     }
                 },
                 actions = {
+                    if (song.hasRecordings) {
+                        val activeRecIdx = if (playback.song?.id == song.id) playback.recordingIndex else 0
+                        IconButton(onClick = { onAddVersionToPlaylist(activeRecIdx) }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                contentDescription = "Listához vagy sorhoz adás",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     IconButton(onClick = onToggleKeepScreenOn) {
                         Icon(
                             imageVector = if (keepScreenOn) Icons.Filled.WbSunny else Icons.Filled.ScreenLockPortrait,
@@ -219,13 +234,18 @@ fun SongDetailScreen(
                     onTogglePlayPause = onTogglePlayPause,
                     onSeekTo = onSeekTo,
                     onSeekBy = onSeekBy,
-                    onPreviousVersion = onPreviousVersion,
-                    onNextVersion = onNextVersion,
+                    onPreviousTrack = onPreviousTrack,
+                    onNextTrack = onNextTrack,
+                    onCycleRepeat = onCycleRepeat,
+                    onToggleShuffle = onToggleShuffle,
+                    onOpenQueue = onOpenQueue,
+                    onOpenPlayingSong = onOpenPlayingSong,
                 )
             } else if (playback.song != null) {
                 MiniPlayerBar(
                     playback = playback,
                     onOpenSong = onOpenPlayingSong,
+                    onOpenQueue = onOpenQueue,
                     onTogglePlayPause = onTogglePlayPause,
                     onStop = onStopPlayback,
                 )
@@ -298,6 +318,7 @@ fun SongDetailScreen(
                     song = song,
                     playback = playback,
                     onPlayVersion = onPlayVersion,
+                    onAddVersionToPlaylist = onAddVersionToPlaylist,
                 )
 
                 null -> Box(
@@ -547,6 +568,7 @@ private fun VersionsTabContent(
     song: Song,
     playback: PlaybackUiState,
     onPlayVersion: (Int) -> Unit,
+    onAddVersionToPlaylist: (Int) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -662,6 +684,17 @@ private fun VersionsTabContent(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(
+                        onClick = { onAddVersionToPlaylist(index) },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            contentDescription = "Verzió hozzáadása listához",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
