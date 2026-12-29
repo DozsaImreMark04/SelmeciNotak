@@ -72,7 +72,7 @@ SelmeciNotak/
 │   ├── generate_kotta_musicxml.py         # MusicXML partitúrák előállítása
 │   ├── render_kotta_melodies.py           # MuseScore 4 dallam-renderelés
 │   └── musicxml/*.musicxml                # 8 kottás nóta MusicXML partitúrája
-├── .github/workflows/desktop.yml          # Az asztali csomagok elkészítése kiadáskor
+├── .github/workflows/release.yml          # Az APK és az asztali csomagok elkészítése kiadáskor
 ├── app/                                   # Android alkalmazás
 │   ├── build.gradle.kts                   # Alkalmazás-modul (Media3, noCompress ogg)
 │   └── src/main/
@@ -229,7 +229,12 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 7. Build és emulátor megjegyzések
 
-- **Verziószám és kiadás:** a verziót a `gradle/libs.versions.toml` tárolja (`appVersionName`, `appVersionCode`), így a két alkalmazás mindig azonos verziójú. A GitHub kiadás címkéje `v<appVersionName>` legyen (pl. `v1.8.0`), különben az asztali build hibával leáll. A kiadás közzététele után a `desktop.yml` workflow elkészíti és a kiadáshoz csatolja a Windows telepítőt és az AppImage fájlt. Az APK-t továbbra is kézzel kell feltölteni.
+- **Verziószám és kiadás:** a verziót a `gradle/libs.versions.toml` tárolja (`appVersionName`, `appVersionCode`), így a két alkalmazás mindig azonos verziójú. A GitHub kiadás címkéje `v<appVersionName>` legyen (pl. `v1.8.0`), különben a build hibával leáll. A kiadást a megszokott módon, saját leírással kell közzétenni a GitHubon, fájlok nélkül. Ezután a `release.yml` workflow elkészíti és a kiadáshoz csatolja az APK-t, a Windows telepítőt és az AppImage fájlt, a leíráshoz pedig nem nyúl. Amíg egy fájl nincs fent, a frissítés-ellenőrző sem ajánlja fel az új verziót.
+- **Aláírókulcs a GitHubon (egyszeri beállítás):** az eddigi APK-kat a fejlesztői gép debug kulcsa írta alá. Az Android csak ugyanazzal a kulccsal aláírt frissítést fogad el, ezért a workflow-nak is erre van szüksége. Az alábbi parancs a vágólapra másolja a kulcsot, amelyet `DEBUG_KEYSTORE_BASE64` néven kell felvenni a repó **Settings → Secrets and variables → Actions** oldalán:
+  ```powershell
+  [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore")) | Set-Clipboard
+  ```
+  Ha a kulcs hiányzik vagy nem egyezik az eddigivel, a workflow nem tölt fel APK-t. A `debug.keystore` fájlról érdemes biztonsági mentést is tartani, mert nélküle a felhasználók csak újratelepítéssel tudnának frissíteni, ami törli a kedvenceiket és a listáikat.
 - **Ékezetes mappaút Windows alatt:** Ha a projekt elérési útja ékezetes karaktert tartalmaz, az AGP 9 alapértelmezett útvonal-ellenőrzését a `gradle.properties`-ben szereplő `android.overridePathCheck=true` kapcsolja ki.
 - **Emulátor hangminőség (Windows):** Android Emulátoron a QEMU virtuális mikrofonja (`hw.audioInput=yes`) és a QuickBoot snapshot visszatöltése esetenként hangkeverő-késést és recsegést okozhat (különösen USB/vezeték nélküli fejhallgatóknál). Az AVD `config.ini` fájljában javasolt beállítások:
   ```ini
