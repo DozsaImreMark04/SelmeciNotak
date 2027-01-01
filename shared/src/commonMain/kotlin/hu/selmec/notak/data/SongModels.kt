@@ -77,6 +77,13 @@ data class Recording(
             artist.contains("Bursch") -> "Bursch"
             artist.contains("Szakestély") -> "Szakestély"
             artist.contains("Közösségi") -> "Közösségi"
+            artist.contains("Vasból-vagyon") -> "MIJOG férfikar"
+            artist.contains("Szólista és cigányzenekar") -> "Hagyományos"
+            artist.contains("Miskolczi Pincék") -> "MPA (Miskolc)"
+            artist.contains("Olajbányász") -> "Olajbányász Fúvószenekar"
+            artist.contains("Harry Steier") -> "Harry Steier (1929)"
+            artist.contains("Cooper Joseph Kendall") -> "Cooper Joseph Kendall"
+            artist.contains("Lena Lövdahl") -> "Lena Lövdahl"
             artist == "Ismeretlen" && album.isNotBlank() -> album
             else -> artist
         }

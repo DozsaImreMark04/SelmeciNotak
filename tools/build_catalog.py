@@ -793,7 +793,10 @@ def main():
                 "title": ex["title"],
                 "section": ex.get("section", "Egyéb nóták"),
                 "notes": ex.get("notes", ""),
+                "altTitles": list(ex.get("altTitles", [])),
             })
+            for alt in s["altTitles"]:
+                cat.index(s, alt)
             for lv in ex.get("lyrics", []):
                 s["lyricsVersions"].append({
                     "source": lv["source"],
@@ -871,6 +874,8 @@ def main():
         # A Soproni.zip "A Praeses Dala" felvétele valójában a "Dal az Elnökhöz" ("Cimbora, most rád köszöntjük...")
         if r.get("id") == "afa2eea40eac" or (r.get("artist") == "Sopron" and norm(r["title"]) == "a praeses dala"):
             found = cat.find("Dal az Elnökhöz", fuzzy=False, use_alias=False)
+        elif r.get("songTitle"):
+            found = cat.find(r["songTitle"], fuzzy=False, use_alias=False)
         else:
             found = cat.find(r["title"], first_lines=True)
         if not found:

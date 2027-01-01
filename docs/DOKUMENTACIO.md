@@ -16,13 +16,13 @@ egységes, gyorsan kereshető, nótázás közben is kényelmesen olvasható fel
 ### Összesített adatstatisztika
 | Mutató | Érték |
 | --- | --- |
-| Összes nóta a katalógusban | **256** |
-| Dalszöveggel rendelkező nóták | **239** (több nótánál 2–6 szövegváltozat) |
+| Összes nóta a katalógusban | **259** |
+| Dalszöveggel rendelkező nóták | **242** (több nótánál 2–6 szövegváltozat) |
 | Kottával rendelkező nóták | **106** (összesen 113 kottakép) |
-| Hangfelvétellel rendelkező nóták | **195** (minden kottás nótához van hang!) |
-| Egyedi hangfelvételek száma | **453** (~11,3 óra, 24 kbps VBR mono Opus) |
-| Beágyazott assets összmérete | ~113,1 MB (hang: 109,3 MB, WebP kották: 3,2 MB, JSON: 0,7 MB) |
-| Release APK mérete (R8 minifikált) | **~116 MB** (`minSdk 26`, Android 8.0+) |
+| Hangfelvétellel rendelkező nóták | **205** (minden kottás nótához van hang!) |
+| Egyedi hangfelvételek száma | **465** (~11,7 óra, 24 kbps VBR mono Opus) |
+| Beágyazott assets összmérete | ~117,7 MB (hang: 113,8 MB, WebP kották: 3,2 MB, JSON: 0,7 MB) |
+| Release APK mérete (R8 minifikált) | **~120 MB** (`minSdk 26`, Android 8.0+) |
 
 ---
 
@@ -47,6 +47,7 @@ Az adatbázis (`app/src/main/assets/catalog.json`) az alábbi forrásgyűjtemén
 - **Szakestély tartatik** – 23 felvétel
 - **Bursch nóták / Selmeci dalok** – 32 felvétel
 - **Zongora** – 8 kottából készült zongoradallam
+- **Online gyűjtések és eredeti dallamforrások** – 12 felvétel (MIJOG, Miskolczi Pincék Asztaltársasága, Leel-Őssy Dániel, Rozmaringos Bányász Egylet, Alföldi Olajbányász Fúvószenekar, valamint 5 német/svéd eredeti dallamfelvétel)
 
 ---
 
@@ -68,6 +69,7 @@ SelmeciNotak/
 │   ├── prepare_audio.py                   # Hangfájlok gyűjtése és Opus konverzió
 │   ├── build_catalog.py                   # Daloskönyv/kotta feldolgozás és párosítás
 │   ├── import_dunaujvaros_yt.py           # Dunaújvárosi YouTube-felvételek importja
+│   ├── import_online_songs.py             # Online forrású nóták és dallamok importja
 │   ├── extra_songs.json                   # Kiegészítő nótaszövegek
 │   ├── audio_lyrics.json                  # Hangfelvételek alapján kinyert szövegváltozatok
 │   ├── extra_lyrics.json                  # Közösségi kiegészítő szövegváltozatok
@@ -81,7 +83,7 @@ SelmeciNotak/
 │       ├── AndroidManifest.xml
 │       ├── assets/                        # Az asztali változat is ezeket a fájlokat csomagolja be
 │       │   ├── catalog.json               # Összeállított nótakatalógus
-│       │   ├── audio/*.ogg                # 453 db mono Opus hangfelvétel
+│       │   ├── audio/*.ogg                # 465 db mono Opus hangfelvétel
 │       │   └── kotta/*.webp               # 113 db WebP kottakép
 │       ├── res/                           # Adaptív ikon, témák, erőforrások
 │       └── java/hu/selmec/notak/
@@ -251,6 +253,10 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.9.5` (`versionCode 14`)**
+  - **3 teljesen új nóta szöveggel, történeti háttérrel és hangfelvétellel:** *Földmérők vagyunk mi…* (1994-es GEO-változat, Leel-Őssy Dániel), *Nem ütik a jogászt agyon* (régi eperjes–miskolci jogászcsárdás 2 szövegváltozattal és 2 felvétellel: MIJOG *„Vasból-vagyon” jogász-férfikar* + hagyományos előadás), valamint *Az avasi bujdosó pohár dala* (Miskolczi Pincék Asztaltársasága).
+  - **Hangfelvételek 7 korábban hang nélküli nótához:** magyar felvételek a *Szervusz, te bányász testvér* (Rozmaringos Bányász Egylet) és az *Olajbányász induló* (Tiszaföldvári Kórus & Alföldi Olajbányász Fúvószenekar) nótákhoz, valamint eredeti német és svéd dallamforrások a *Zöldüljön a fenyőnk* (*Es grüne die Tanne*), *Az orvos tanácsa* (*Einst hat mir mein Leibarzt geboten*, 2 felvétel), *Mit keres a vadász…* (*Der Jäger*, Schubert / Fritz Wunderlich), *Téged, óh te szép erdő…* (*Wer hat dich, du schöner Wald*, Mendelssohn / Der Montanara Chor) és *Most Ádámra egy kupát!* (*Adams skål, vår gamla far!*, C. M. Bellman / Lena Lövdahl & Gertrud Stenung) nótákhoz.
+  - **Egységes hangnormalizálás és import szkript:** mind a 12 új felvétel 2-menetes `-12 LUFS` EBU R128 normalizálással, 24 kbps mono Opus formátumban került beépítésre (`tools/import_online_songs.py`) (**259 nóta, 242 dalszöveg, 205 hangos nóta, 465 felvétel**).
 - **`v1.9.3` (`versionCode 13`)**
   - **Professzor nóta besorolása a *Juppajdé* alá:** a két korábbi különálló felvétel (*Nóta, oktatóra – GEO Székesfehérvár*, *Professzor nóta – Tatabánya*) a *Juppajdé* alá került (`Professzor nóta`, `Profnóta`, `Nóta, oktatóra` alternatív címekkel).
   - **20 hangfelvétel alapján kinyert szövegváltozat (18 dalhoz):** a *Juppajdé* 3 profnóta/GEO változata, a 6 korábban szöveg nélküli énekes/prózai felvétel (*Bucsi Vera*, *Lám ma is vigad*, *Nincsenek már selmeci diákok*, *Ősi székely himnusz*, *Székely himnusz*, *Vadász himnusz*), valamint 11 meglévő dal lényegesen eltérő vagy plusz versszakos felvétele (*A mi várunk*, *Akárhogy bámulok*, *Az erdésznek jól megy dolga*, *Boldogtalan az az anya*, *Didergés*, *Flandorffer utca*, *Hol van a jókedv…?*, *Le fenékig!*, *Lehullott a bükkfa erdő…*, *Sza-sza-szakestély*, *Tíz kicsi erdőmester*).

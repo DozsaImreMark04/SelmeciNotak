@@ -1,7 +1,7 @@
 [versions]
 # The app version, shared by the Android and desktop builds
-appVersionName = "1.9.3"
-appVersionCode = "13"
+appVersionName = "1.9.5"
+appVersionCode = "14"
 
 agp = "9.5.3"
 kotlin = "2.4.21"

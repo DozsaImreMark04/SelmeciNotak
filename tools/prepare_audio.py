@@ -257,11 +257,11 @@ def main():
     print(f"{len(items)} felvétel, {mode} mono {BITRATE} Opus-ra ({TARGET_I} LUFS)…")
     with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 4) - 1)) as ex:
         results = [r for r in ex.map(lambda it: convert(it, force=args.force), items) if r]
-    # A MuseScore-ral generált kottadallamok és a dunaújvárosi importok megtartása
+    # A MuseScore-ral generált kottadallamok, a dunaújvárosi és az online importok megtartása
     rec_path = WORK / "recordings.json"
     if rec_path.exists():
         prev = json.loads(rec_path.read_text(encoding="utf-8"))
-        preserved = [x for x in prev if str(x.get("origin", "")).startswith(("musescore4/", "yt_dunaujvaros/"))]
+        preserved = [x for x in prev if str(x.get("origin", "")).startswith(("musescore4/", "yt_dunaujvaros/", "online/"))]
         results.extend(preserved)
     keep = {r["file"].split("/")[1] for r in results}
     for f in ASSET_AUDIO.glob("*.ogg"):
