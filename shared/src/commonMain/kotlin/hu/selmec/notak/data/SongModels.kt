@@ -44,6 +44,8 @@ data class LyricsVersion(
             source.contains("Kollegalitás") && source.contains(" – ") ->
                 "Kollegalitás – " + source.substringAfter(" – ")
             source.contains("Kollegalitás") -> "Kollegalitás"
+            source.endsWith(" (hangfelvétel alapján)") ->
+                source.removeSuffix(" (hangfelvétel alapján)")
             else -> source
         }
 }

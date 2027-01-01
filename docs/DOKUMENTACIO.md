@@ -16,10 +16,10 @@ egységes, gyorsan kereshető, nótázás közben is kényelmesen olvasható fel
 ### Összesített adatstatisztika
 | Mutató | Érték |
 | --- | --- |
-| Összes nóta a katalógusban | **257** |
-| Dalszöveggel rendelkező nóták | **233** (több nótánál 2–5 szövegváltozat) |
+| Összes nóta a katalógusban | **256** |
+| Dalszöveggel rendelkező nóták | **239** (több nótánál 2–6 szövegváltozat) |
 | Kottával rendelkező nóták | **106** (összesen 113 kottakép) |
-| Hangfelvétellel rendelkező nóták | **196** (minden kottás nótához van hang!) |
+| Hangfelvétellel rendelkező nóták | **195** (minden kottás nótához van hang!) |
 | Egyedi hangfelvételek száma | **453** (~11,3 óra, 24 kbps VBR mono Opus) |
 | Beágyazott assets összmérete | ~113,1 MB (hang: 109,3 MB, WebP kották: 3,2 MB, JSON: 0,7 MB) |
 | Release APK mérete (R8 minifikált) | **~116 MB** (`minSdk 26`, Android 8.0+) |
@@ -69,6 +69,8 @@ SelmeciNotak/
 │   ├── build_catalog.py                   # Daloskönyv/kotta feldolgozás és párosítás
 │   ├── import_dunaujvaros_yt.py           # Dunaújvárosi YouTube-felvételek importja
 │   ├── extra_songs.json                   # Kiegészítő nótaszövegek
+│   ├── audio_lyrics.json                  # Hangfelvételek alapján kinyert szövegváltozatok
+│   ├── extra_lyrics.json                  # Közösségi kiegészítő szövegváltozatok
 │   ├── generate_kotta_musicxml.py         # MusicXML partitúrák előállítása
 │   ├── render_kotta_melodies.py           # MuseScore 4 dallam-renderelés
 │   └── musicxml/*.musicxml                # 8 kottás nóta MusicXML partitúrája
@@ -249,6 +251,11 @@ pip install pymupdf pillow imageio-ffmpeg
 
 ## 8. Verziótörténet
 
+- **`v1.9.3` (`versionCode 13`)**
+  - **Professzor nóta besorolása a *Juppajdé* alá:** a két korábbi különálló felvétel (*Nóta, oktatóra – GEO Székesfehérvár*, *Professzor nóta – Tatabánya*) a *Juppajdé* alá került (`Professzor nóta`, `Profnóta`, `Nóta, oktatóra` alternatív címekkel).
+  - **20 hangfelvétel alapján kinyert szövegváltozat (18 dalhoz):** a *Juppajdé* 3 profnóta/GEO változata, a 6 korábban szöveg nélküli énekes/prózai felvétel (*Bucsi Vera*, *Lám ma is vigad*, *Nincsenek már selmeci diákok*, *Ősi székely himnusz*, *Székely himnusz*, *Vadász himnusz*), valamint 11 meglévő dal lényegesen eltérő vagy plusz versszakos felvétele (*A mi várunk*, *Akárhogy bámulok*, *Az erdésznek jól megy dolga*, *Boldogtalan az az anya*, *Didergés*, *Flandorffer utca*, *Hol van a jókedv…?*, *Le fenékig!*, *Lehullott a bükkfa erdő…*, *Sza-sza-szakestély*, *Tíz kicsi erdőmester*).
+  - **Közösségi szövegváltozatok hozzáadása:** *A pápa és a szultán* (Soproni plusz 3 versszak), *Bányász, bányász* (Gépészmérnök átirat), *Flandorffer utca* (alternatív 2. versszak és a 3. versszak 11 idegen nyelven).
+  - **Felvétel-besorolás javítása:** a soproni *A Praeses Dala* felvétel átsorolva a *Dal az Elnökhöz* alá (**256 nóta, 239 dalszöveg, 195 hangos nóta, 453 felvétel**).
 - **`v1.9.0` (`versionCode 12`)**
   - **Asztali változat Windowsra és Linuxra:** ugyanaz a daloskönyv telepítőként (`.exe`) és AppImage fájlként, kétpaneles elrendezéssel, hangerő-szabályzóval, billentyűparancsokkal és beépített frissítéssel.
   - **Közös kód:** a felület és az adatréteg a `shared` modulba került, amelyet az Android- és az asztali alkalmazás is használ.

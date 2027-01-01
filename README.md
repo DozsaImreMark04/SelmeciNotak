@@ -2,7 +2,7 @@
 
 Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nótáinak böngészéséhez, dalszövegeinek és kottáinak olvasásához, valamint több előadói változat egyetlen koppintással történő meghallgatásához.
 
-> **Tartalom:** **257 nóta** • **233 dalszöveg** (több forrásból + történeti háttérjegyzetekkel és szómagyarázatokkal) • **106 kotta** (WebP – **mind a 106 kottás nótához tartozik hangfelvétel vagy zongoradallam!**) • **196 hanggal rendelkező nóta**, összesen **453 egyedi mono Opus (`.ogg`) felvétellel** (~11,3 óra hanganyag).
+> **Tartalom:** **256 nóta** • **239 dalszöveg** (több forrásból és hangfelvételek alapján kinyert változatokkal + történeti háttérjegyzetekkel és szómagyarázatokkal) • **106 kotta** (WebP – **mind a 106 kottás nótához tartozik hangfelvétel vagy zongoradallam!**) • **195 hanggal rendelkező nóta**, összesen **453 egyedi mono Opus (`.ogg`) felvétellel** (~11,3 óra hanganyag).
 
 ---
 
@@ -17,7 +17,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 ## Főbb funkciók
 
 - **Teljesen offline működés:** Minden szöveg, kotta (WebP) és hangfelvétel (24 kbps VBR mono Opus) be van csomagolva az alkalmazásba – internetkapcsolat nélkül is használható szakestélyen, kiránduláson vagy próbán.
-- **Több verzió egy nótához:** Sok nótához 2–9 különböző előadás érhető el (pl. *Praeses dala* – 9, *Az öreg diák dala* – 8, *Gaudeamus* – 8, *Krampampuli* – 8, *General Poppenheimer* – 8, *Kohász Himnusz* – 7, *Öntésznóta* – 7, *Bányász Himnusz* – 6, *Erdész Himnusz* – 6 változat – köztük 34 külön jelölt **dunaújvárosi verzió**). A lejátszó alsó sávjában **egyetlen koppintással válthatsz a felvételek között**, miközben a kottát vagy a szöveget olvasod.
+- **Több verzió egy nótához:** Sok nótához 2–8 különböző előadás érhető el (pl. *Praeses dala* – 8, *Az öreg diák dala* – 8, *Gaudeamus* – 8, *Krampampuli* – 8, *General Poppenheimer* – 8, *Dal az Elnökhöz* – 7, *Kohász Himnusz* – 7, *Öntésznóta* – 7, *Bányász Himnusz* – 6, *Erdész Himnusz* – 6 változat – köztük 34 külön jelölt **dunaújvárosi verzió**). A lejátszó alsó sávjában **egyetlen koppintással válthatsz a felvételek között**, miközben a kottát vagy a szöveget olvasod.
 - **Ékezetfüggetlen gyorskeresés:** Keresés címre, alternatív címre és **dalszövegrészletre** is (a találati kártyán megmutatja a megtalált dalsort).
 - **Kategóriák és szűrők:** *Himnuszok*, *Szakestélyek dalai*, *Szaknóták*, *További Bursch-nóták*, *Egyéb nóták*, *Kedvencek* + gyors szűrőgombok (`Hanggal`, `Kottával`, `2+ verzió`) és többféle rendezés (*ABC*, *Legtöbb felvétel*, *Kottás elöl*).
 - **Kottanézegető:** Éles fehér kottalap (sötét módban is kényelmesen olvasható), rákoppintva teljes képernyős, kétujjas és dupla koppintásos nagyítással.
@@ -34,7 +34,7 @@ Modern, teljesen **offline** Android alkalmazás a selmeci diákhagyományok nó
 
 ## Gyors telepítés telefonra (APK)
 
-A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.9.0.apk`, ~116 MB).
+A kész, azonnal telepíthető Android csomag letölthető a repó **[Releases](../../releases)** oldaláról (`SelmeciNotak-v1.9.3.apk`, ~116 MB).
 
 1. Töltsd le az `.apk` fájlt az Android telefonodra (Android 8.0 / API 26 vagy újabb szükséges).
 2. Nyisd meg a Fájlkezelőben, és engedélyezd az *Ismeretlen alkalmazások telepítése* opciót.

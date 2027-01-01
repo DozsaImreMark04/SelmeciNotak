@@ -34,6 +34,8 @@ ASSETS = ROOT / "app" / "src" / "main" / "assets"
 KOTTA_OUT = ASSETS / "kotta"
 MXML_DIR = ROOT / "tools" / "musicxml"
 EXTRA_SONGS_FILE = ROOT / "tools" / "extra_songs.json"
+AUDIO_LYRICS_FILE = ROOT / "tools" / "audio_lyrics.json"
+EXTRA_LYRICS_FILE = ROOT / "tools" / "extra_lyrics.json"
 
 SRC_PDF = "Nóták 2023 daloskönyv"
 SRC_KOLL = "Kollegalitás Asztaltársaság (Dunaújváros) daljegyzet"
@@ -104,7 +106,6 @@ ALIASES = {
     "a szegeny kantor": "Szegény kántor",
     "rotschil nota": "Rotschild nóta",
     "a pinzgaui svabok": "A pinzgaui sváb",
-    "nota oktatora": "Nóta, oktatóra",
     "elnokvalaszto": "Elnökválasztó",
     "szep kis varos": "Szép kis város Selmecbánya",
     "imhol a fold ala megyunk": "Imhol a föld alá megyünk",
@@ -136,7 +137,8 @@ ALIASES = {
     "a csardasne lanya": "A Garamon átvonul három diák",
     "bucsu a varostol": "Ím, nyár van már",
     "rondo egy elvadult fickorol": "Ki szégyenét",
-    "nota oktatora": "Professzor nóta",
+    "nota oktatora": "Juppajdé",
+    "professzor nota": "Juppajdé",
 }
 
 # Ezek a felvételek/címek tudatosan külön maradnak (pl. azonos szavak, más dal)
@@ -866,7 +868,11 @@ def main():
     recs = json.loads((WORK / "recordings.json").read_text(encoding="utf-8"))
     unmatched = []
     for r in recs:
-        found = cat.find(r["title"], first_lines=True)
+        # A Soproni.zip "A Praeses Dala" felvétele valójában a "Dal az Elnökhöz" ("Cimbora, most rád köszöntjük...")
+        if r.get("id") == "afa2eea40eac" or (r.get("artist") == "Sopron" and norm(r["title"]) == "a praeses dala"):
+            found = cat.find("Dal az Elnökhöz", fuzzy=False, use_alias=False)
+        else:
+            found = cat.find(r["title"], first_lines=True)
         if not found:
             unmatched.append(r)
             continue
@@ -885,6 +891,35 @@ def main():
     for s in extra.songs:
         cat.songs.append(s)
     print("Felvétel nélkül párosítva:", len(unmatched), "->", len(extra.songs), "új dal")
+
+    # Hangfelvételek és közösségi kiegészítések alapján hozzáadott szövegváltozatok
+    songs_by_norm = {norm(s["title"]): s for s in cat.songs}
+    for lyrics_file, label in (
+        (AUDIO_LYRICS_FILE, "Hangalapú szövegváltozatok"),
+        (EXTRA_LYRICS_FILE, "Kiegészítő szövegváltozatok"),
+    ):
+        if not lyrics_file.exists():
+            continue
+        extra_l_defs = json.loads(lyrics_file.read_text(encoding="utf-8"))
+        added_count = 0
+        for entry in extra_l_defs:
+            target_song = songs_by_norm.get(norm(entry["title"]))
+            if not target_song:
+                raise KeyError(f"{lyrics_file.name}: nem található dal: {entry['title']}")
+            if entry.get("section"):
+                target_song["section"] = entry["section"]
+            if entry.get("notes") and not target_song.get("notes"):
+                target_song["notes"] = entry["notes"]
+            for alt in entry.get("altTitles", []):
+                if alt not in target_song["altTitles"]:
+                    target_song["altTitles"].append(alt)
+            for lv in entry.get("lyrics", []):
+                target_song["lyricsVersions"].append({
+                    "source": lv["source"],
+                    "text": normalize_lyrics_refs(lv["text"]),
+                })
+                added_count += 1
+        print(f"{label} hozzáadva: {added_count} db ({len(extra_l_defs)} dalhoz)")
 
     # valódi duplikátumok kiszűrése (azonos forrásfájl / csak ID3 tag-ben eltérő másolat)
     def rec_priority(r):
